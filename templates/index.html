@@ -225,7 +225,7 @@ function card(m){
   const body=element('div','m-card-body');
   body.append(element('div','m-card-title',m.title));
   const foot=element('div','m-card-foot');
-  foot.append(element('span','m-card-year',m.year||'—'),element('span','m-card-rating',m.rating>0?'⭐ '+m.rating:'Unrated'));
+  foot.append(element('span','m-card-year',(m.year||'—')+(m.runtime?' · '+m.runtime+'m':'')),element('span','m-card-rating',m.rating>0?'⭐ '+m.rating:'Unrated'));
   body.append(foot); node.append(body); return node;
 }
 function renderCards(container,movies){
