@@ -121,7 +121,7 @@
 <nav class="reel-header">
   <a class="nav-brand" href="/">ReelMind</a>
   <img class="reel-header-art" src="/static/reel-cloud-cinema.svg" width="160" height="80" alt="" aria-hidden="true">
-  <div class="nav-right"><span class="nav-user">Guest demo</span><button class="btn-logout" id="clearPicks" hidden>Clear picks</button></div>
+  <div class="nav-right"><a class="watchlist-link" id="watchlistLink" href="/watchlist">Watchlist</a><button class="btn-logout" id="clearPicks" hidden>Clear picks</button></div>
 </nav>
 <main id="homeContent" {% if browse_kind %}hidden{% endif %}>
 <div class="hero">
@@ -147,7 +147,7 @@
     <label>Minimum rating<select id="nightRating" name="rating"><option value="any">Any rating</option><option value="6">6+ / 10</option><option value="7">7+ / 10</option><option value="8">8+ / 10</option></select></label>
     <button type="submit" class="pixel-action">Find films →</button>
   </form>
-  <p class="night-note">Released films with at least 100 TMDB votes. Streaming availability isn't checked.</p>
+  <p class="night-note">Released films with at least 100 TMDB votes. Check individual film details for India viewing options.</p>
   <div id="nightStatus" class="feed-note" role="status" aria-live="polite">Choose a few filters to find up to six films.</div>
   <div id="nightGrid" class="movies-grid"></div>
 </section>
@@ -165,7 +165,7 @@
 </main>
 <main id="browseContent" class="section browse-page" data-kind="{{ browse_kind|default('') }}" data-id="{{ browse_movie_id|default(0) }}" {% if not browse_kind %}hidden{% endif %}>
   <a href="/" class="pixel-action browse-home">← Home</a>
-  <h1 class="browse-title" id="browseTitle">{% if browse_kind == 'popular' %}Popular movies{% else %}More like…{% endif %}</h1>
+  <h1 class="browse-title" id="browseTitle">{% if browse_kind == 'popular' %}Popular movies{% elif browse_kind == 'watchlist' %}Your watchlist{% else %}More like…{% endif %}</h1>
   <div class="feed-note" id="browseStatus" role="status" aria-live="polite">Loading films…</div>
   <div class="movies-grid browse-grid" id="browseGrid"></div>
   <div class="browse-more"><button type="button" class="pixel-action" id="browseMore" hidden>Load more movies ↓</button></div>
@@ -180,6 +180,45 @@
 const STORE='reelmind_guest_picks_v1';
 const $=id=>document.getElementById(id);
 const positiveId=value=>Number.isSafeInteger(value)&&value>0&&value<=2147483647;
+
+const WATCH_STORE='reelmind_local_watchlist_v1';
+let watchSaved=true,watchList=readWatchlist();
+function cleanWatchMovie(m){
+  if(!m||!positiveId(m.id)||typeof m.title!=='string'||!m.title.trim())return null;
+  return {id:m.id,title:m.title.slice(0,300),poster:safePoster(m.poster),year:typeof m.year==='string'?m.year.slice(0,4):'—',
+    rating:Number.isFinite(m.rating)?Math.max(0,Math.min(10,m.rating)):0};
+}
+function readWatchlist(){
+  try{const raw=JSON.parse(localStorage.getItem(WATCH_STORE)||'[]'),seen=new Set();
+    if(!Array.isArray(raw))return [];
+    return raw.map(cleanWatchMovie).filter(m=>m&&!seen.has(m.id)&&(seen.add(m.id),true)).slice(0,200);
+  }catch{watchSaved=false;return [];}
+}
+function isWatchedLater(id){return watchList.some(m=>m.id===id);}
+function updateWatchlist(){
+  $('watchlistLink').textContent='Watchlist'+(watchList.length?' ('+watchList.length+')':'');
+  if(browseMode==='watchlist'){
+    document.title='ReelMind — Your watchlist';
+    $('browseMore').hidden=true;renderCards($('browseGrid'),watchList);
+    $('browseStatus').textContent=(watchList.length?watchList.length+' saved film'+(watchList.length===1?'':'s')+'.':'Your watchlist is empty. Open any movie and choose Save to watchlist.')+' '+(watchSaved?'Saved only in this browser.':'Storage is unavailable; changes stay on this page only.');
+  }
+}
+function toggleWatchlist(movie){
+  if(isWatchedLater(movie.id))watchList=watchList.filter(m=>m.id!==movie.id);
+  else {const m=cleanWatchMovie(movie);if(!m||watchList.length>=200)return false;watchList.unshift(m);}
+  try{localStorage.setItem(WATCH_STORE,JSON.stringify(watchList));watchSaved=true;}catch{watchSaved=false;}
+  updateWatchlist();return true;
+}
+function watchlistButton(m){
+  const wrap=element('div','film-watchlist-controls'), status=element('span','film-watchlist-status','');
+  status.setAttribute('role','status');
+  const b=button('taste-action','',()=>{
+    const ok=toggleWatchlist(m);sync();
+    status.textContent=ok?(isWatchedLater(m.id)?'Saved to your watchlist.':'Removed from your watchlist.')+(watchSaved?'':' Only on this page.'):'Watchlist is full (200 films). Remove one first.';
+  });
+  function sync(){const saved=isWatchedLater(m.id);b.textContent=saved?'✓ Remove from watchlist':'+ Save to watchlist';b.setAttribute('aria-pressed',String(saved));}
+  sync();wrap.append(b,status);return wrap;
+}
 
 const TASTE_STORE='reelmind_local_taste_v1';
 let tasteSaved=true,tasteUndo=null,tasteState=readTaste();
@@ -212,7 +251,7 @@ function toggleTaste(m,kind){
 }
 function visibleCardCount(grid){return [...grid.querySelectorAll('.m-card')].filter(c=>!c.hidden).length;}
 function applyTasteVisibility(){
-  document.querySelectorAll('.m-card[data-movie-id]').forEach(c=>{c.hidden=hiddenByTaste(Number(c.dataset.movieId));});
+  document.querySelectorAll('.m-card[data-movie-id]').forEach(c=>{c.hidden=browseMode!=='watchlist'&&hiddenByTaste(Number(c.dataset.movieId));});
 }
 function updateTastePanel(){
   const rows=Object.values(tasteState.items),likes=rows.filter(t=>t.liked).length,hidden=rows.filter(t=>t.notForMe||(tasteState.hideWatched&&t.seen)).length;
@@ -227,7 +266,7 @@ function refreshTaste(){
     const total=$('nightGrid').querySelectorAll('.m-card').length,visible=visibleCardCount($('nightGrid'));
     $('nightStatus').textContent=visible+' films match your choices.'+(visible<total?' '+(total-visible)+' hidden by your taste feedback.':'');
   }
-  if(browseMode&&$('browseGrid').querySelectorAll('.m-card').length){
+  if(browseMode&&browseMode!=='watchlist'&&$('browseGrid').querySelectorAll('.m-card').length){
     const total=$('browseGrid').querySelectorAll('.m-card').length,visible=visibleCardCount($('browseGrid'));
     $('browseStatus').textContent=visible+' films'+(total>visible?' · '+(total-visible)+' hidden by your taste feedback.':'');
   }
@@ -235,7 +274,7 @@ function refreshTaste(){
 function tasteButtons(movie){
   const box=element('div','film-taste-controls');
   const hint=element('span','film-taste-label','Tune your next picks');
-  const defs=[['liked','♥ Like'],['notForMe','× Not for me'],['seen','✓ Already watched']];
+  const defs=[['liked','♥ Like'],['notForMe','× Skip / Not for me'],['seen','✓ Already watched']];
   const buttons=defs.map(([key,label])=>{
     const b=button('taste-action',label,()=>{toggleTaste(movie,key);sync();});b.setAttribute('aria-pressed','false');return b;
   });
@@ -285,7 +324,7 @@ function error(text){$('errorMsg').textContent=text;$('errorMsg').classList.add(
 function clearError(){$('errorMsg').classList.remove('show');$('errorMsg').textContent='';}
 function card(m){
   const node=button('m-card',undefined,()=>openDetail(m.id,m,node));
-  node.setAttribute('aria-label','View movie details for '+m.title);node.dataset.movieId=String(m.id);node.hidden=hiddenByTaste(m.id);
+  node.setAttribute('aria-label','View movie details for '+m.title);node.dataset.movieId=String(m.id);node.hidden=browseMode!=='watchlist'&&hiddenByTaste(m.id);
   node.append(poster(m,'','m-card-ph'));
   const body=element('div','m-card-body');
   body.append(element('div','m-card-title',m.title));
@@ -493,6 +532,47 @@ async function animatePoster(m,origin,active){
   return {card,stage};
 }
 
+function safeProviderLogo(url){
+  try{const u=new URL(url);return u.origin==='https://image.tmdb.org'&&/^\/t\/p\/w92\/[A-Za-z0-9_.-]+$/.test(u.pathname)&&!u.search&&!u.hash?u.href:null;}catch{return null;}
+}
+function indiaProviders(m,delay){
+  const panel=element('section','film-providers');panel.style.setProperty('--taste-delay',delay+'ms');
+  const heading=element('h3','detail-heading','WHERE TO WATCH · INDIA');
+  const content=element('div','provider-content');content.setAttribute('aria-live','polite');
+  panel.append(heading,content);
+  async function load(){
+    content.textContent='Checking viewing options in India…';
+    try{
+      const data=await requestJSON('/movie/'+m.id+'/watch-providers');
+      if(!panel.isConnected||!dialog.open)return;
+      if(data.region!=='IN'||!Array.isArray(data.groups))throw Error('Unexpected availability data.');
+      content.replaceChildren();
+      if(!data.groups.length)content.append(element('p','provider-note','No India viewing information listed for this film.'));
+      for(const group of data.groups){
+        if(!['flatrate','free','ads','rent','buy'].includes(group.kind)||!Array.isArray(group.providers))continue;
+        const row=element('div','provider-row'),items=element('div','provider-items');
+        row.append(element('strong','provider-kind',group.label));
+        for(const p of group.providers){
+          if(typeof p.name!=='string')continue;
+          const item=element('span','provider-chip'),url=safeProviderLogo(p.logo);
+          if(url){const img=element('img','provider-logo');img.src=url;img.alt='';img.loading='lazy';img.addEventListener('error',()=>img.remove(),{once:true});item.append(img);}
+          item.append(element('span','',p.name));items.append(item);
+        }
+        if(items.children.length){row.append(items);content.append(row);}
+      }
+      if(typeof data.link==='string'){
+        try{const u=new URL(data.link);if(u.origin==='https://www.themoviedb.org'&&u.pathname.startsWith('/movie/'+m.id)&&u.pathname.endsWith('/watch')&&u.searchParams.get('locale')==='IN'){
+          const link=element('a','provider-link','View availability on TMDB ↗');link.href=u.href;link.target='_blank';link.rel='noopener noreferrer';content.append(link);
+        }}catch{}
+      }
+      content.append(element('p','provider-note','Availability data provided by JustWatch via TMDB. Offers can change; confirm on the provider site.'));
+    }catch(e){
+      if(!panel.isConnected||!dialog.open)return;
+      content.replaceChildren(element('p','provider-note','India availability could not load.'),button('taste-action','Retry',load));
+    }
+  }
+  queueMicrotask(load);return panel;
+}
 function renderDetail(m,stage){
   const meta=element('div','film-facts');
   const rating=element('span','badge rating',m.rating>0?'★ '+m.rating+'/10':'Unrated');
@@ -517,7 +597,7 @@ function renderDetail(m,stage){
   if(trailer){const link=element('a','pixel-action detail-trailer','▶ Watch official trailer');link.href=trailer;link.target='_blank';link.rel='noopener noreferrer';actions.append(link);}
   actions.append(button('pixel-action','Find similar films →',()=>{dialog.close();window.location.href='/similar/'+m.id;}));
   if(!trailer)storyInner.append(reveal(element('p','feed-note','No official trailer listed.'),storyStart+1200));
-  const feedback=tasteButtons(m);feedback.style.setProperty('--taste-delay',(storyStart+2350)+'ms');facts.append(story,actions,feedback);stage.append(facts);
+  const feedback=tasteButtons(m);feedback.style.setProperty('--taste-delay',(storyStart+2350)+'ms');const saved=watchlistButton(m);saved.style.setProperty('--taste-delay',(storyStart+2600)+'ms');const providers=indiaProviders(m,storyStart+2900);facts.append(story,actions,feedback,saved,providers);stage.append(facts);
   const backdrop=imageURL(m.backdrop,'w1280');
   if(backdrop){const img=element('img','film-backdrop');img.src=backdrop;img.alt='';img.addEventListener('error',()=>img.remove(),{once:true});stage.prepend(img);}
   dialog.classList.add('detail-settled');stage.classList.add('film-revealing');
@@ -602,7 +682,7 @@ $('hideWatched').addEventListener('change',()=>{tasteState.hideWatched=$('hideWa
 $('clearTaste').addEventListener('click',()=>{tasteUndo=JSON.stringify(tasteState);tasteState.items={};writeTaste();refreshTaste();});
 $('undoTasteClear').addEventListener('click',()=>{if(tasteUndo){tasteState=JSON.parse(tasteUndo);tasteUndo=null;writeTaste();refreshTaste();}});
 updateTastePanel();
-if(browseMode)loadBrowse();else {loadPopular();loadPersonalized();}
+updateWatchlist();if(browseMode==='watchlist'){}else if(browseMode)loadBrowse();else {loadPopular();loadPersonalized();}
 </script>
 </body>
 </html>
