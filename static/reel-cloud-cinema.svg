@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 64" shape-rendering="crispEdges" aria-hidden="true">
+  <style>
+    .cloud-world{animation:cloud-bob 3.8s steps(1,end) infinite}
+    .watch-head{animation:head-nod 4.8s steps(1,end) infinite;transform-origin:43px 30px}
+    .watch-foot{animation:foot-tap 3.8s steps(1,end) infinite;transform-origin:52px 44px}
+    .movie-ship{animation:movie-scene 3.2s steps(1,end) infinite}
+    .movie-trail{animation:trail 1s steps(1,end) infinite}
+    .twinkle{animation:twinkle 2.8s steps(1,end) infinite}
+    @keyframes cloud-bob{0%,100%{transform:translateY(0)}25%,75%{transform:translateY(-1px)}50%{transform:translateY(-2px)}}
+    @keyframes head-nod{0%,42%,100%{transform:rotate(0)}47%,57%{transform:rotate(3deg)}62%{transform:rotate(0)}}
+    @keyframes foot-tap{0%,45%,100%{transform:rotate(0)}50%,60%{transform:rotate(6deg)}65%{transform:rotate(0)}}
+    @keyframes movie-scene{0%,100%{transform:translate(-8px,3px)}15%{transform:translate(-5px,2px)}30%{transform:translate(-2px,0)}45%{transform:translate(2px,-2px)}60%{transform:translate(6px,-4px)}75%{transform:translate(12px,-6px)}90%{transform:translate(-14px,5px)}}
+    @keyframes trail{0%,100%{opacity:1}50%{opacity:.35}}
+    @keyframes twinkle{0%,100%{opacity:1}48%{opacity:.2}72%{opacity:.85}}
+    @media(prefers-reduced-motion:reduce){*{animation:none!important}}
+  </style>
+  <defs><clipPath id="screen"><rect x="80" y="26" width="23" height="15"/></clipPath></defs>
+  <g fill="#a889d5" class="twinkle"><path d="M12 7h2v4h4v2h-4v4h-2v-4H8v-2h4z"/><path d="M112 9h2v3h3v2h-3v3h-2v-3h-3v-2h3z"/></g>
+  <g fill="#fff6ed"><path d="M23 5h2v2h-2zM105 5h2v2h-2zM118 23h3v2h-3zM6 25h2v2H6z"/></g>
+  <g class="cloud-world">
+   <!-- Rounded step silhouette and fluffy pastel cloud. -->
+   <path fill="#293452" d="M12 47h5v-4h7v-5h12v3h13v4h9v-4h8v-5h11v4h13v4h10v-4h10v4h7v6h5v9h-5v3H16v-3h-6v-6h2z"/>
+   <path fill="#f9fcff" d="M15 48h5v-3h6v-5h8v3h13v4h13v-4h8v-5h7v4h13v4h14v-4h6v4h7v6h5v5h-5v3H17v-3h-5v-3h3z"/>
+   <path fill="#d9d7fb" d="M15 55h9v3h13v-2h16v2h17v-3h16v3h18v-2h15v1h-4v3H17v-3h-5v-3h3z"/>
+   <path fill="#d1e9fb" d="M20 49h12v2h-12zm45 2h11v2H65zm23 1h13v2H88z"/>
+   <!-- Tiny retro television, screen tilted toward viewer. -->
+   <path fill="#293452" d="M83 17h3v7h-3zM97 18h3v6h-3zM84 16h3v3h-3zM98 15h3v3h-3zM75 23h32v2h5v3h3v16h-3v3h-3v4h-5v-4H80v4h-5v-4h-3V26h3z"/>
+   <path fill="#a58aca" d="M107 27h5v16h-5z"/><path fill="#f7b8d2" d="M75 25h32v20H75z"/>
+   <path fill="#293452" d="M78 27h25v16H78z"/><path fill="#93c8e9" d="M80 27h23v14H80z"/>
+   <g clip-path="url(#screen)">
+     <rect x="80" y="26" width="23" height="16" fill="#59699c"/>
+     <path d="M93 27h5v2h2v5h-2v2h-5v-2h-2v-5h2z" fill="#fff3cb"/>
+     <path d="M82 29h1v1h-1zm5-2h1v1h-1zm13 10h1v1h-1z" fill="#dce9fc"/>
+     <path d="M80 39h3v-2h4v1h3v2h4v-2h4v2h5v2H80z" fill="#a7a7d8"/>
+     <!-- Original looping movie: a spacecraft climbs past a moon. -->
+     <g class="movie-ship">
+       <path class="movie-trail" fill="#ffcc94" d="M84 35h4v2h-2v1h-3v-1h1z"/>
+       <path fill="#fef7ed" d="M87 33h4v1h2v1h-2v2h-4v-1h-2v-1h2z"/>
+       <path fill="#e78cae" d="M88 32h2v1h-2zM88 37h2v1h-2z"/>
+       <path fill="#93deeb" d="M90 34h1v1h-1z"/>
+     </g>
+   </g>
+   <path fill="#fff8e9" d="M104 28h2v3h-2zm0 7h2v2h-2z"/><path fill="#293452" d="M104 39h2v1h-2z"/>
+   <!-- Three-quarter-back seated viewer facing the TV: expressive hair, face sliver, hoodie, bent legs. -->
+   <g>
+     <path fill="#293452" d="M30 29h13v2h4v4h3v8h6v3h5v5h-8v-3H39v3H27v-3h-3v-9h3v-8h3z"/>
+     <path fill="#9a88c9" d="M31 31h11v2h4v5h2v6H39v3H29v-2h-3v-5h2v-7h3z"/>
+     <path fill="#b9a8e7" d="M30 33h7v2h-3v7h-3v-2h-2v-5h1z"/>
+     <path fill="#7667a7" d="M38 36h5v3h3v5h-7v3h-4v-8h3z"/>
+     <path fill="#293452" d="M40 42h12v2h6v4h5v4H53v-2H40z"/>
+     <path fill="#667599" d="M42 43h9v3h6v3h-4v-2H42z"/>
+     <g class="watch-foot"><path fill="#293452" d="M56 47h5v2h4v4H55v-3h1z"/><path fill="#f4bad5" d="M58 49h3v1h3v1h-7v-1h1z"/></g>
+     <path fill="#293452" d="M46 36h5v3h4v2h-4v2h-5z"/><path fill="#f2bbab" d="M51 39h3v2h-3z"/>
+     <g class="watch-head">
+       <path fill="#293452" d="M28 14h5v-3h8v2h5v3h4v7h3v5h-3v3h-5v3H33v-3h-5v-4h-3V17h3z"/>
+       <path fill="#3f4b72" d="M29 15h5v-2h7v2h5v4h3v4h-3v6H34v-2h-5V15z"/>
+       <path fill="#64739c" d="M31 16h7v2h-5v3h-3v-4h1zm7-2h4v2h-4z"/>
+       <path fill="#f7c6b4" d="M46 20h3v4h3v3h-3v3h-6v-3h2v-3h1z"/>
+       <path fill="#293452" d="M48 23h2v1h-2z"/><path fill="#e29aab" d="M48 27h2v1h-2z"/>
+       <path fill="#8991b9" d="M27 20h2v7h-2z"/>
+       <path fill="#f7c6b4" d="M39 30h5v2h-5z"/>
+     </g>
+   </g>
+   <path fill="#9da9d9" d="M45 54h10v2H45zM75 54h14v2H75z"/>
+  </g>
+</svg>
