@@ -133,3 +133,33 @@ nav.reel-header{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1
 .reel-header-art{display:block;width:144px;height:72px;object-fit:contain;image-rendering:pixelated;user-select:none;pointer-events:none}
 @media(max-width:600px){.reel-header-art{width:108px;height:54px}.reel-header .nav-right{gap:6px}.reel-header .nav-step{text-align:right;max-width:100px;overflow-wrap:anywhere}}
 @media(max-width:420px){.reel-header-art{width:80px;height:48px}.reel-header .nav-brand{font-size:.75rem}.reel-header .nav-user{font-size:.7rem}.reel-header .btn-logout{padding:5px 5px;font-size:.65rem}.reel-header .nav-step{font-size:.65rem;max-width:84px}.reel-header .nav-right{flex-wrap:wrap;justify-content:flex-end;gap:3px}}
+
+/* Small movie-night discovery surface; cards share the established movie UI. */
+.night-panel{padding:20px 24px 18px;border:2px solid var(--ink);background:#f8efff;box-shadow:4px 4px var(--ink);width:calc(100% - 48px)}
+.night-panel .sec-header{margin-bottom:10px}.night-intro{color:var(--muted);margin:0 0 14px;font-size:.95rem}
+.night-form{display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) auto;gap:12px;align-items:end}
+.night-form label{display:flex;flex-direction:column;gap:5px;font-size:.78rem;color:var(--ink);font-weight:600}
+.night-form select{width:100%;min-height:44px;font:500 .92rem 'Outfit',sans-serif;color:var(--ink);background:#fff9fd;border:2px solid var(--ink);border-radius:0;padding:8px 10px}
+.night-form select:focus-visible{outline:3px solid #6f3bb5;outline-offset:2px}
+.night-form .pixel-action{min-height:44px;white-space:nowrap}
+.night-note{font-size:.76rem;line-height:1.45;color:var(--muted);margin-top:12px}
+#nightStatus{padding:10px 0 4px}
+#nightGrid:not(:empty){margin-top:10px}
+.reel-credits{display:flex;align-items:center;justify-content:center;gap:12px;flex-wrap:wrap;position:relative}
+.reel-credits::before{display:none}
+.reel-credits a{display:inline-flex;align-items:center}.reel-credits img{width:76px;height:auto;max-height:30px;object-fit:contain}
+.credits-label{font-weight:600;color:var(--ink)}
+@media(max-width:740px){.night-form{grid-template-columns:1fr 1fr}.night-form .pixel-action{width:100%}.night-panel{padding:16px;width:calc(100% - 32px)}}
+@media(max-width:385px){.night-form{grid-template-columns:1fr}.night-panel .sec-header{flex-wrap:wrap}.night-panel .sec-badge{font-size:.65rem}}
+
+/* Dedicated browsing routes share the same card and film-detail system. */
+#homeContent[hidden],#browseContent[hidden],#browseMore[hidden]{display:none!important}
+.nav-brand{text-decoration:none}
+.popular-all{font-size:.75rem;padding:6px 10px;min-height:36px}
+.browse-page{margin:30px auto 0;min-height:65vh}
+.browse-title{font-family:var(--pixel);font-size:clamp(1rem,3vw,2rem);line-height:1.6;margin:22px 0 12px;color:var(--ink);overflow-wrap:anywhere}
+.browse-home{padding:9px 14px}
+.browse-grid{margin-top:14px}
+.browse-more{text-align:center;margin:24px 0 12px}
+.browse-more .pixel-action:disabled{opacity:.65;cursor:wait}
+@media(max-width:600px){#homeContent .sec-header{flex-wrap:wrap}.popular-all{margin-left:auto}.browse-page{padding:0 16px}.browse-title{font-size:1.1rem}}
