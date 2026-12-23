@@ -122,15 +122,13 @@
   <div class="nav-right"><span class="nav-user">Guest demo</span><button class="btn-logout" id="clearPicks" hidden>Clear picks</button></div>
 </nav>
 <div class="hero">
-  <div class="hero-eyebrow">✦ Portfolio demo · Powered by TMDB</div>
   <h1 class="hero-title">Find Your <span>Next Film</span></h1>
   <p class="hero-sub">Search for a movie and discover related films from the TMDB catalog. No account required.</p>
   <form class="search-wrap" id="searchForm">
-    <input type="search" class="search-input" id="searchInput" aria-label="Movie title" placeholder="Try Pushpa, RRR, Inception…" autocomplete="off" maxlength="120" required />
+    <input type="search" class="search-input" id="searchInput" aria-label="Movie title" placeholder="Search movies" autocomplete="off" maxlength="120" required />
     <button class="search-btn" type="submit">Search →</button>
   </form>
   <div class="search-results-box" id="searchResultsBox" aria-live="polite"></div>
-  <div class="quick-row" id="quickRow"></div>
 </div>
 <div class="onboard-cta">
   <div class="onboard-cta-text"><strong>Personalize your feed</strong><br>Choose three films you like. Picks stay in this browser tab for this demo only.</div>
@@ -147,7 +145,7 @@
 <div class="loader" id="loader" role="status"><div class="spinner"></div><p style="color:var(--muted);font-size:0.85rem;">Finding recommendations…</p></div>
 <div class="error-msg" id="errorMsg" role="alert"></div>
 <div id="results" aria-live="polite"></div>
-<footer><strong>ReelMind</strong> · S.Y.B.Sc. CS Mini Project · CS-281-FP · Savitribai Phule Pune University<br><span>This demo uses the TMDB API; it is not endorsed or certified by TMDB.</span></footer>
+<footer><span>This product uses the TMDB API but is not endorsed or certified by TMDB.</span></footer>
 <dialog id="movieDialog" class="movie-dialog" aria-labelledby="detailLabel">
   <div class="detail-bar"><span id="detailLabel">FILM FILE / REELMIND</span><button type="button" class="detail-close" id="detailClose" aria-label="Close movie details">×</button></div>
   <div id="detailBody" aria-live="polite"></div>
@@ -220,7 +218,6 @@ async function loadPopular(){
     if(!Array.isArray(movies))throw Error('Could not load popular movies.');
     status.textContent=movies.length?'':'No movies are available right now.';
     renderCards($('popularGrid'),movies);
-    $('quickRow').replaceChildren(...movies.slice(0,6).map(m=>{const b=button('pill',m.title,()=>setQuick(m,[...$('popularGrid').children].find(c=>c.getAttribute('aria-label')==='View movie details for '+m.title)||b));return b;}));
   }catch(e){
     status.replaceChildren(element('span','','Popular movies could not load. '),button('pill','Retry',loadPopular));
   }
