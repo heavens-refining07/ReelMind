@@ -1,209 +1,140 @@
-from flask import Flask, render_template, request, jsonify, session, redirect, url_for
-import os, hashlib, urllib.request, json as jsonlib
+"""ReelMind guest showcase: static-like pages and a server-side TMDB proxy."""
+from flask import Flask, render_template, request, jsonify
+import os, json, re, time, urllib.request, urllib.error
+from functools import lru_cache
+from urllib.parse import urlencode
 
 app = Flask(__name__)
-app.secret_key = 'reelmind_secret_2024'
-
 TMDB_KEY = os.environ.get('TMDB_API_KEY', '')
 TMDB_BASE = 'https://api.themoviedb.org/3'
-IMG_BASE  = 'https://image.tmdb.org/t/p/w300'
+IMG_BASE = 'https://image.tmdb.org/t/p/w300'
+GENRES = {28, 35, 18, 27, 10749, 878, 53, 16, 12}
 
-USERS = {}        # {username: hashed_password}
-PREFS = {}        # {username: [movie_ids]}
+class MovieFeedError(Exception):
+    pass
 
-def hash_password(pw):
-    return hashlib.sha256(pw.encode()).hexdigest()
-
-def tmdb_get(endpoint, params=''):
-    url = f"{TMDB_BASE}{endpoint}?api_key={TMDB_KEY}&{params}"
+@lru_cache(maxsize=256)
+def _cached_tmdb(endpoint, params, _bucket):
+    # Cache public movie responses only. Failures are never cached.
+    if not TMDB_KEY:
+        raise MovieFeedError()
+    url = TMDB_BASE + endpoint + '?' + urlencode({'api_key': TMDB_KEY, **dict(params)})
     try:
-        with urllib.request.urlopen(url, timeout=10) as r:
-            return jsonlib.loads(r.read().decode())
-    except Exception as e:
-        print(f"TMDB error: {e}")
+        with urllib.request.urlopen(url, timeout=8) as response:
+            data = json.load(response)
+            if not isinstance(data, dict):
+                raise MovieFeedError()
+            return data
+    except urllib.error.HTTPError as exc:
+        if exc.code == 404:
+            return None
+        # Never log the request URL, API key, or upstream response body.
+        app.logger.warning('TMDB request failed (HTTP %s)', exc.code)
+        raise MovieFeedError() from None
+    except (OSError, ValueError):
+        app.logger.warning('TMDB temporarily unavailable')
+        raise MovieFeedError() from None
+
+def tmdb_get(endpoint, **params):
+    return _cached_tmdb(endpoint, tuple(sorted(params.items())), int(time.monotonic() // 300))
+
+def format_movie(movie):
+    if not isinstance(movie, dict):
         return None
-
-def format_movie(m):
-    return {
-        'id': m['id'],
-        'title': m.get('title', ''),
-        'year': m.get('release_date', '???')[:4],
-        'poster': IMG_BASE + m['poster_path'] if m.get('poster_path') else None,
-        'rating': round(m.get('vote_average', 0), 1),
-        'overview': m.get('overview', '')
-    }
-
-def search_movie(query):
-    q = urllib.request.quote(query)
-    data = tmdb_get('/search/movie', f'query={q}&language=en-US&page=1')
-    if not data or not data.get('results'):
-        return []
-    return [format_movie(m) for m in data['results'][:8]]
-
-def get_movie_details(movie_id):
-    data = tmdb_get(f'/movie/{movie_id}', 'language=en-US')
-    if not data:
+    mid, title = movie.get('id'), movie.get('title')
+    if type(mid) is not int or mid <= 0 or not isinstance(title, str) or not title.strip():
         return None
-    return {
-        'id': data['id'],
-        'title': data.get('title', ''),
-        'year': data.get('release_date', '???')[:4],
-        'poster': IMG_BASE + data['poster_path'] if data.get('poster_path') else None,
-        'rating': round(data.get('vote_average', 0), 1),
-        'overview': data.get('overview', ''),
-        'genres': ' '.join([g['name'] for g in data.get('genres', [])]),
-        'runtime': data.get('runtime', ''),
-    }
+    path = movie.get('poster_path')
+    poster = IMG_BASE + path if isinstance(path, str) and re.fullmatch(r'/[A-Za-z0-9_.-]+', path) else None
+    date = str(movie.get('release_date') or '')[:4]
+    rating = movie.get('vote_average', 0)
+    if type(rating) not in (int, float):
+        rating = 0
+    return {'id': mid, 'title': title, 'year': date if date.isdigit() else '—',
+            'poster': poster, 'rating': round(max(0, min(10, rating)), 1),
+            'overview': str(movie.get('overview') or '')}
 
-def get_recommendations(movie_id):
-    recs = []
-    data = tmdb_get(f'/movie/{movie_id}/recommendations', 'language=en-US&page=1')
-    if data and data.get('results'):
-        for m in data['results']:
-            if m.get('poster_path') and m.get('title'):
-                recs.append(format_movie(m))
-    if len(recs) < 6:
-        data2 = tmdb_get(f'/movie/{movie_id}/similar', 'language=en-US&page=1')
-        if data2 and data2.get('results'):
-            existing = {r['id'] for r in recs}
-            for m in data2['results']:
-                if m.get('poster_path') and m['id'] not in existing:
-                    recs.append(format_movie(m))
-    if len(recs) == 0:
-        details = tmdb_get(f'/movie/{movie_id}', 'language=en-US')
-        if details and details.get('genres'):
-            gid = details['genres'][0]['id']
-            data3 = tmdb_get('/discover/movie', f'with_genres={gid}&sort_by=popularity.desc&page=1')
-            if data3 and data3.get('results'):
-                for m in data3['results']:
-                    if m.get('poster_path') and m['id'] != movie_id:
-                        recs.append(format_movie(m))
-    return recs[:6]
+def movie_list(data, limit=20, exclude=(), posters=False):
+    seen = set(exclude)
+    result = []
+    raw_results = (data or {}).get('results') or []
+    if not isinstance(raw_results, list):
+        raise MovieFeedError()
+    for raw in raw_results:
+        movie = format_movie(raw)
+        if not movie or movie['id'] in seen or (posters and not movie['poster']):
+            continue
+        seen.add(movie['id'])
+        result.append(movie)
+        if len(result) == limit:
+            break
+    return result
 
-def get_personalized(username):
-    """Get personalized recommendations based on user's preferred movies"""
-    pref_movies = PREFS.get(username, [])
-    if not pref_movies:
-        # No preferences — return popular
-        data = tmdb_get('/movie/popular', 'language=en-US&page=1')
-        if data and data.get('results'):
-            return [format_movie(m) for m in data['results'][:12] if m.get('poster_path')]
-        return []
+def get_recommendations(movie_id, details):
+    result = movie_list(tmdb_get(f'/movie/{movie_id}/recommendations',
+                                 language='en-US', page=1), 6, (movie_id,), True)
+    if len(result) < 6:
+        excluded = [movie_id] + [m['id'] for m in result]
+        result.extend(movie_list(tmdb_get(f'/movie/{movie_id}/similar',
+                                         language='en-US', page=1), 6-len(result), excluded, True))
+    if not result:
+        genres = details.get('genres') or []
+        if genres and type(genres[0].get('id')) is int:
+            result = movie_list(tmdb_get('/discover/movie', with_genres=genres[0]['id'],
+                                         sort_by='popularity.desc', page=1), 6, (movie_id,), True)
+    return result
 
-    # Get recommendations for each preferred movie, merge & deduplicate
-    all_recs = {}
-    for movie in pref_movies[:3]:  # use first 3 preferred movies
-        mid = movie['id']
-        recs = get_recommendations(mid)
-        for r in recs:
-            if r['id'] not in all_recs:
-                all_recs[r['id']] = r
+@app.errorhandler(MovieFeedError)
+def unavailable(_):
+    return jsonify({'error': 'The movie feed is temporarily unavailable. Try again in a moment.'}), 503
 
-    # Sort by rating
-    sorted_recs = sorted(all_recs.values(), key=lambda x: x['rating'], reverse=True)
-    return sorted_recs[:12]
-
-def get_popular_titles():
-    data = tmdb_get('/movie/popular', 'language=en-US&page=1')
-    if not data:
-        return []
-    return [m['title'] for m in data.get('results', [])[:10] if m.get('title')]
-
-# ─── ROUTES ───────────────────────────────────────────────────────────────────
-@app.route('/')
+@app.get('/')
 def index():
-    if 'username' not in session:
-        return redirect(url_for('login'))
-    username = session['username']
-    popular = get_popular_titles()
-    has_prefs = username in PREFS
-    personalized = get_personalized(username) if has_prefs else []
-    pref_movies = PREFS.get(username, [])
-    return render_template('index.html',
-        popular=popular,
-        username=username,
-        personalized=personalized,
-        pref_movies=pref_movies,
-        has_prefs=has_prefs
-    )
+    # No account or movie lookup is required to render the page.
+    response = app.make_response(render_template('index.html'))
+    if 'session' in request.cookies:
+        response.delete_cookie('session')  # Retire the old account session, never interpret it.
+    return response
 
-@app.route('/login', methods=['GET', 'POST'])
-def login():
-    if request.method == 'POST':
-        data = request.get_json()
-        username = data.get('username', '').strip()
-        password = data.get('password', '')
-        if username in USERS and USERS[username] == hash_password(password):
-            session['username'] = username
-            return jsonify({'success': True})
-        return jsonify({'error': 'Invalid username or password'}), 401
-    return render_template('login.html')
-
-@app.route('/register', methods=['GET', 'POST'])
-def register():
-    if request.method == 'POST':
-        data = request.get_json()
-        username = data.get('username', '').strip()
-        password = data.get('password', '')
-        if not username or not password:
-            return jsonify({'error': 'All fields required'}), 400
-        if username in USERS:
-            return jsonify({'error': 'Username already exists'}), 400
-        if len(password) < 6:
-            return jsonify({'error': 'Password must be at least 6 characters'}), 400
-        USERS[username] = hash_password(password)
-        session['username'] = username
-        return jsonify({'success': True, 'redirect': '/onboarding'})
-    return render_template('register.html')
-
-@app.route('/onboarding')
+@app.get('/onboarding')
 def onboarding():
-    if 'username' not in session:
-        return redirect(url_for('login'))
     return render_template('onboarding.html')
 
-@app.route('/onboarding-movies')
+@app.get('/popular')
+def popular():
+    data = tmdb_get('/movie/popular', language='en-US', page=1)
+    return jsonify(movie_list(data, 12))
+
+@app.get('/onboarding-movies')
 def onboarding_movies():
-    genre_id = request.args.get('genre', '28')
-    data = tmdb_get('/discover/movie', f'with_genres={genre_id}&sort_by=popularity.desc&page=1&vote_count.gte=500')
-    if not data or not data.get('results'):
-        return jsonify([])
-    movies = [format_movie(m) for m in data['results'] if m.get('poster_path')]
-    return jsonify(movies[:20])
+    try:
+        genre = int(request.args.get('genre', '28'))
+    except ValueError:
+        genre = None
+    if genre not in GENRES:
+        return jsonify({'error': 'Choose one of the available genres.'}), 400
+    data = tmdb_get('/discover/movie', with_genres=genre, sort_by='popularity.desc',
+                    page=1, **{'vote_count.gte': 500})
+    return jsonify(movie_list(data, 20, posters=True))
 
-@app.route('/save-preferences', methods=['POST'])
-def save_preferences():
-    if 'username' not in session:
-        return jsonify({'error': 'Not logged in'}), 401
-    data = request.get_json()
-    movies = data.get('movies', [])
-    PREFS[session['username']] = movies
-    return jsonify({'success': True})
-
-@app.route('/logout')
-def logout():
-    session.clear()
-    return redirect(url_for('login'))
-
-@app.route('/search')
+@app.get('/search')
 def search():
-    if 'username' not in session:
-        return jsonify({'error': 'Not logged in'}), 401
     query = request.args.get('q', '').strip()
-    if not query:
-        return jsonify([])
-    return jsonify(search_movie(query))
+    if not query or len(query) > 120:
+        return jsonify({'error': 'Enter a movie title (1–120 characters).'}), 400
+    return jsonify(movie_list(tmdb_get('/search/movie', query=query, language='en-US', page=1), 8))
 
-@app.route('/recommend/<int:movie_id>')
+@app.get('/recommend/<int:movie_id>')
 def recommend(movie_id):
-    if 'username' not in session:
-        return jsonify({'error': 'Not logged in'}), 401
-    movie = get_movie_details(movie_id)
+    if not 0 < movie_id <= 2147483647:
+        return jsonify({'error': 'Invalid movie.'}), 400
+    details = tmdb_get(f'/movie/{movie_id}', language='en-US')
+    movie = format_movie(details)
     if not movie:
-        return jsonify({'error': 'Movie not found'}), 404
-    recs = get_recommendations(movie_id)
-    return jsonify({'movie': movie, 'recommendations': recs})
+        return jsonify({'error': 'Movie not found.'}), 404
+    movie['genres'] = [g.get('name', '') for g in details.get('genres', []) if isinstance(g, dict)]
+    movie['runtime'] = details.get('runtime')
+    return jsonify({'movie': movie, 'recommendations': get_recommendations(movie_id, details)})
 
 if __name__ == '__main__':
-    port = int(os.environ.get('PORT', 5000))
-    app.run(host='0.0.0.0', port=port)
+    app.run(host='0.0.0.0', port=int(os.environ.get('PORT', 5000)))
