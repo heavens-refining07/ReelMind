@@ -106,225 +106,203 @@
   footer{text-align:center;padding:28px;border-top:1px solid var(--border);font-size:0.75rem;color:#3a3a50;position:relative;z-index:1;margin-top:40px;}
   footer strong{color:var(--amber);}
   @media(max-width:600px){nav{padding:0 16px;}.search-wrap{flex-direction:column;}.search-btn{width:100%;}.selected-inner{flex-direction:column;}.movies-grid{grid-template-columns:repeat(auto-fill,minmax(130px,1fr));}}
+
+  .nav-user{color:#b4b2c0}.search-input{min-width:0}.m-card,.search-result-item{font:inherit;color:inherit;text-align:left;width:100%;display:block}.search-result-item{display:flex;background:transparent;border:0;border-bottom:1px solid var(--border)}button:focus-visible{outline:2px solid var(--amber);outline-offset:3px}
+  .onboard-cta{margin:20px 20px 0;max-width:620px;margin-left:auto;margin-right:auto}.feed-note{color:#a5a4b6;font-size:.85rem;padding:12px 0;line-height:1.5}.hero-sub,.sel-desc{color:#a5a4b6}.m-card-year,.sri-year{color:#a5a4b6}.m-card-overview{font-size:.75rem;color:#a5a4b6;line-height:1.5;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;margin-bottom:6px}.section[hidden],.onboard-cta[hidden]{display:none}
+  .m-card img,.poster-img,.sri-poster{color:var(--muted)}
+  @media(max-width:600px){.onboard-cta{margin:20px 16px 0;flex-wrap:wrap;padding:16px;}.nav-right{gap:8px;}.nav-user{font-size:.8rem}.btn-logout{padding:6px 8px;}.m-card-title{font-size:1rem}.hero{padding:35px 20px 24px}}
+  @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;scroll-behavior:auto!important;transition:none!important}}
 </style>
 </head>
 <body>
-
 <nav>
   <div class="nav-brand">ReelMind</div>
-  <div class="nav-right">
-    <div class="nav-user">
-      <div class="user-avatar" id="avatarEl">?</div>
-      <span id="navUser">...</span>
-    </div>
-    <button class="btn-logout" onclick="window.location='/logout'">Sign Out</button>
-  </div>
+  <div class="nav-right"><span class="nav-user">Guest demo</span><button class="btn-logout" id="clearPicks" hidden>Clear picks</button></div>
 </nav>
-
 <div class="hero">
-  <div class="hero-eyebrow">✦ Powered by TMDB · Live Search · Any Movie</div>
+  <div class="hero-eyebrow">✦ Portfolio demo · Powered by TMDB</div>
   <h1 class="hero-title">Find Your <span>Next Film</span></h1>
-  <p class="hero-sub">Search any movie in the world and get instant recommendations — Bollywood, Hollywood, anything!</p>
-
-  <div class="search-wrap">
-    <input type="text" class="search-input" id="searchInput" placeholder="Type any movie… e.g. Pushpa, RRR, Inception" autocomplete="off" onkeydown="if(event.key==='Enter') doSearch()" />
-    <button class="search-btn" onclick="doSearch()">Search →</button>
-  </div>
-  <div class="search-results-box" id="searchResultsBox"></div>
+  <p class="hero-sub">Search for a movie and discover related films from the TMDB catalog. No account required.</p>
+  <form class="search-wrap" id="searchForm">
+    <input type="search" class="search-input" id="searchInput" aria-label="Movie title" placeholder="Try Pushpa, RRR, Inception…" autocomplete="off" maxlength="120" required />
+    <button class="search-btn" type="submit">Search →</button>
+  </form>
+  <div class="search-results-box" id="searchResultsBox" aria-live="polite"></div>
   <div class="quick-row" id="quickRow"></div>
 </div>
-
-{% if not has_prefs %}
 <div class="onboard-cta">
-  <div class="onboard-cta-text"><strong>🎯 Personalise your feed!</strong> Tell us what movies you've seen and we'll curate recommendations just for you.</div>
-  <button class="btn-onboard" onclick="window.location='/onboarding'">Pick Movies →</button>
+  <div class="onboard-cta-text"><strong>Personalize your feed</strong><br>Choose three films you like. Picks stay in this browser tab for this demo only.</div>
+  <button class="btn-onboard" id="pickMovies" onclick="window.location='/onboarding'">Pick Movies →</button>
 </div>
-{% endif %}
-
-{% if has_prefs and personalized %}
-<div class="section">
-  <div class="sec-header">
-    <div class="sec-title">Picked For You</div>
-    <div class="sec-line"></div>
-    <div class="sec-badge">Based on your taste</div>
-  </div>
-  {% if pref_movies %}
-  <div class="liked-row">
-    {% for m in pref_movies[:5] %}
-    <div class="liked-chip">
-      {% if m.poster %}<img src="{{ m.poster }}" alt="{{ m.title }}">{% endif %}
-      <span>{{ m.title }}</span>
-    </div>
-    {% endfor %}
-  </div>
-  {% endif %}
-  <div class="movies-grid" style="margin-top:16px;">
-    {% for m in personalized %}
-    <div class="m-card" onclick="getRecommendations({{ m.id }})" style="animation-delay:{{ loop.index0 * 0.05 }}s">
-      {% if m.poster %}
-      <img src="{{ m.poster }}" alt="{{ m.title }}" loading="lazy">
-      {% else %}
-      <div class="m-card-ph">🎬</div>
-      {% endif %}
-      <div class="m-card-body">
-        <div class="m-card-title">{{ m.title }}</div>
-        <div class="m-card-foot">
-          <span class="m-card-year">{{ m.year }}</span>
-          <span class="m-card-rating">⭐ {{ m.rating }}</span>
-        </div>
-      </div>
-    </div>
-    {% endfor %}
-  </div>
-  <div style="text-align:right;margin-top:12px;">
-    <button onclick="window.location='/onboarding'" style="background:transparent;border:none;color:var(--muted);font-size:0.78rem;cursor:pointer;font-family:'Outfit',sans-serif;">✏️ Update my preferences</button>
-  </div>
-</div>
-{% endif %}
-
-{% if not has_prefs %}
-<div class="section">
-  <div class="sec-header">
-    <div class="sec-title">Trending Now</div>
-    <div class="sec-line"></div>
-    <div class="sec-badge amber">Popular on TMDB</div>
-  </div>
-  <div class="movies-grid">
-    {% for title in popular[:8] %}
-    <div class="m-card" onclick="document.getElementById('searchInput').value='{{ title }}';doSearch();" style="animation-delay:{{ loop.index0 * 0.05 }}s">
-      <div class="m-card-ph">🎬</div>
-      <div class="m-card-body">
-        <div class="m-card-title">{{ title }}</div>
-      </div>
-    </div>
-    {% endfor %}
-  </div>
-</div>
-{% endif %}
-
-<div class="loader" id="loader"><div class="spinner"></div><p style="color:var(--muted);font-size:0.85rem;">Finding recommendations…</p></div>
-<div class="error-msg" id="errorMsg"></div>
-<div id="results"></div>
-
-<footer>
-  <strong>ReelMind</strong> &nbsp;·&nbsp; S.Y.B.Sc. CS Mini Project &nbsp;·&nbsp; CS-281-FP &nbsp;·&nbsp; Savitribai Phule Pune University &nbsp;·&nbsp; Powered by TMDB API
-</footer>
-
+<section class="section" id="personalizedSection" hidden>
+  <div class="sec-header"><div class="sec-title">Picked For You</div><div class="sec-line"></div><div class="sec-badge">Based on your picks</div></div>
+  <div class="liked-row" id="likedRow"></div><div class="feed-note" id="personalizedStatus" aria-live="polite"></div><div class="movies-grid" id="personalizedGrid"></div>
+</section>
+<section class="section">
+  <div class="sec-header"><div class="sec-title">Popular Now</div><div class="sec-line"></div><div class="sec-badge amber">Popular on TMDB</div></div>
+  <div class="feed-note" id="popularStatus" aria-live="polite">Loading movies…</div><div class="movies-grid" id="popularGrid"></div>
+</section>
+<div class="loader" id="loader" role="status"><div class="spinner"></div><p style="color:var(--muted);font-size:0.85rem;">Finding recommendations…</p></div>
+<div class="error-msg" id="errorMsg" role="alert"></div>
+<div id="results" aria-live="polite"></div>
+<footer><strong>ReelMind</strong> · S.Y.B.Sc. CS Mini Project · CS-281-FP · Savitribai Phule Pune University<br><span>This demo uses the TMDB API; it is not endorsed or certified by TMDB.</span></footer>
 <script>
-  const username = {{ username | tojson }};
-  const popular  = {{ popular | tojson }};
-
-  document.getElementById('navUser').textContent = username;
-  document.getElementById('avatarEl').textContent = username.charAt(0).toUpperCase();
-
-  // Quick picks
-  const qr = document.getElementById('quickRow');
-  popular.slice(0,6).forEach(t => {
-    const b = document.createElement('button');
-    b.className = 'pill'; b.textContent = t;
-    b.onclick = () => { document.getElementById('searchInput').value = t; doSearch(); };
-    qr.appendChild(b);
-  });
-
-  function doSearch() {
-    const query = document.getElementById('searchInput').value.trim();
-    if (!query) return;
-    const box = document.getElementById('searchResultsBox');
-    box.innerHTML = '<div style="padding:16px;text-align:center;color:var(--muted);font-size:0.85rem;">🔍 Searching...</div>';
-    box.classList.add('show');
-    document.getElementById('results').innerHTML = '';
-    document.getElementById('errorMsg').classList.remove('show');
-
-    fetch('/search?q=' + encodeURIComponent(query))
-    .then(r => r.json())
-    .then(results => {
-      box.innerHTML = '';
-      if (!results || results.length === 0) {
-        box.innerHTML = '<div style="padding:16px;text-align:center;color:var(--muted);">No movies found. Try a different name.</div>';
-        return;
-      }
-      results.forEach(m => {
-        const item = document.createElement('div');
-        item.className = 'search-result-item';
-        item.innerHTML = `
-          ${m.poster ? `<img class="sri-poster" src="${m.poster}" alt="" onerror="this.outerHTML='<div class=sri-poster-ph>🎬</div>'">` : '<div class="sri-poster-ph">🎬</div>'}
-          <div><div class="sri-title">${m.title}</div><div class="sri-year">${m.year}</div></div>
-          <div class="sri-rating">⭐ ${m.rating}</div>
-        `;
-        item.onclick = () => {
-          box.classList.remove('show');
-          document.getElementById('searchInput').value = m.title;
-          getRecommendations(m.id);
-        };
-        box.appendChild(item);
-      });
-    });
+'use strict';
+const STORE='reelmind_guest_picks_v1';
+const $=id=>document.getElementById(id);
+const positiveId=value=>Number.isSafeInteger(value)&&value>0&&value<=2147483647;
+let searchVersion=0,recVersion=0,personalVersion=0,searchController,recController;
+function element(tag,cls,text){
+  const node=document.createElement(tag); if(cls)node.className=cls;
+  if(text!==undefined)node.textContent=String(text);
+  return node;
+}
+function button(cls,text,action){
+  const node=element('button',cls,text); node.type='button'; node.addEventListener('click',action); return node;
+}
+function safePoster(url){
+  if(typeof url!=='string')return null;
+  try{const u=new URL(url);return u.origin==='https://image.tmdb.org'&&/^\/t\/p\/w300\/[A-Za-z0-9_.-]+$/.test(u.pathname)&&!u.search&&!u.hash?u.href:null;}catch{return null;}
+}
+function poster(movie,cls,placeholderCls){
+  const url=safePoster(movie.poster);
+  const placeholder=()=>element('div',placeholderCls||cls,'🎬');
+  if(!url)return placeholder();
+  const img=element('img',cls); img.src=url; img.alt=movie.title?String(movie.title):''; img.loading='lazy';
+  img.addEventListener('error',()=>img.replaceWith(placeholder()),{once:true}); return img;
+}
+function readPicks(){
+  try{
+    const raw=JSON.parse(sessionStorage.getItem(STORE)||'[]');
+    if(!Array.isArray(raw))return [];
+    const seen=new Set();
+    return raw.filter(m=>m&&positiveId(m.id)&&typeof m.title==='string'&&!seen.has(m.id)&&(seen.add(m.id),true)).slice(0,3);
+  }catch{return [];}
+}
+async function requestJSON(path,controller=new AbortController()){
+  const timer=setTimeout(()=>controller.abort(),35000);
+  try {
+    const r=await fetch(path,{signal:controller.signal});
+    const data=await r.json().catch(()=>null);
+    if(!r.ok||data===null)throw new Error(data?.error||'Could not load movies. Please retry.');
+    return data;
+  }finally{clearTimeout(timer);}
+}
+function msg(container,text){container.replaceChildren(element('div','feed-note',text));}
+function error(text){$('errorMsg').textContent=text;$('errorMsg').classList.add('show');}
+function clearError(){$('errorMsg').classList.remove('show');$('errorMsg').textContent='';}
+function card(m){
+  const node=button('m-card',undefined,()=>getRecommendations(m.id));
+  node.setAttribute('aria-label','See recommendations for '+m.title);
+  node.append(poster(m,'','m-card-ph'));
+  const body=element('div','m-card-body');
+  body.append(element('div','m-card-title',m.title));
+  const foot=element('div','m-card-foot');
+  foot.append(element('span','m-card-year',m.year||'—'),element('span','m-card-rating','⭐ '+(m.rating??0)));
+  body.append(foot); node.append(body); return node;
+}
+function renderCards(container,movies){
+  container.replaceChildren(...movies.filter(m=>m&&positiveId(m.id)&&typeof m.title==='string').map(card));
+}
+function setQuick(movie){
+  $('searchInput').value=movie.title; getRecommendations(movie.id);
+}
+async function loadPopular(){
+  const status=$('popularStatus');
+  try{
+    const movies=await requestJSON('/popular');
+    if(!Array.isArray(movies))throw Error('Could not load popular movies.');
+    status.textContent=movies.length?'':'No movies are available right now.';
+    renderCards($('popularGrid'),movies);
+    $('quickRow').replaceChildren(...movies.slice(0,6).map(m=>button('pill',m.title,()=>setQuick(m))));
+  }catch(e){
+    status.replaceChildren(element('span','','Popular movies could not load. '),button('pill','Retry',loadPopular));
   }
-
-  function getRecommendations(movieId) {
-    document.getElementById('loader').classList.add('show');
-    document.getElementById('results').innerHTML = '';
-    document.getElementById('searchResultsBox').classList.remove('show');
-    window.scrollTo({top: document.getElementById('loader').offsetTop - 80, behavior:'smooth'});
-
-    fetch('/recommend/' + movieId)
-    .then(r => r.json().then(d => ({ok: r.ok, data: d})))
-    .then(({ok, data}) => {
-      document.getElementById('loader').classList.remove('show');
-      if (!ok) {
-        const e = document.getElementById('errorMsg');
-        e.textContent = '🎭 ' + (data.error || 'Something went wrong.');
-        e.classList.add('show'); return;
-      }
-      renderResults(data);
-    });
+}
+$('searchForm').addEventListener('submit',e=>{e.preventDefault();doSearch();});
+async function doSearch(){
+  const query=$('searchInput').value.trim();
+  if(!query){error('Enter a movie title.');return;}
+  searchController?.abort();recController?.abort();recVersion++;
+  $('loader').classList.remove('show');
+  const active=++searchVersion;
+  searchController=new AbortController();
+  const box=$('searchResultsBox');
+  msg(box,'Searching…');box.classList.add('show');clearError();$('results').replaceChildren();
+  try{
+    const movies=await requestJSON('/search?q='+encodeURIComponent(query),searchController);
+    if(active!==searchVersion)return;
+    if(!Array.isArray(movies)||!movies.length){msg(box,'No movies found. Try a different title.');return;}
+    box.replaceChildren(...movies.map(m=>{
+      const item=button('search-result-item',undefined,()=>setQuick(m));
+      const details=element('div');
+      details.append(element('div','sri-title',m.title),element('div','sri-year',m.year||'—'));
+      item.append(poster(m,'sri-poster','sri-poster-ph'),details,element('span','sri-rating','⭐ '+(m.rating??0)));return item;
+    }));
+  }catch(e){
+    if(active!==searchVersion)return;
+    box.replaceChildren(element('div','feed-note',e.name==='AbortError'?'Search timed out. Try again.':e.message),button('pill','Retry',doSearch));
   }
-
-  function renderResults({movie, recommendations}) {
-    const genreBadges = movie.genres ? movie.genres.split(' ').map(g=>`<span class="badge genre">${g}</span>`).join('') : '';
-    let html = `
-      <div class="selected-movie">
-        <div class="selected-inner">
-          ${movie.poster ? `<img class="poster-img" src="${movie.poster}" alt="${movie.title}">` : '<div class="poster-ph">🎬</div>'}
-          <div style="flex:1">
-            <span class="sel-label">Now Viewing</span>
-            <div class="sel-title">${movie.title}</div>
-            <div class="meta-row">
-              <span class="badge rating">⭐ ${movie.rating}/10</span>
-              <span class="badge">${movie.year}</span>
-              ${movie.runtime ? `<span class="badge">${movie.runtime} min</span>` : ''}
-              ${genreBadges}
-            </div>
-            <div class="sel-desc">${movie.overview || ''}</div>
-          </div>
-        </div>
-      </div>
-      <div class="rec-section">
-        <div class="sec-header">
-          <div class="sec-title">Recommended For You</div>
-          <div class="sec-line"></div>
-          <div class="sec-badge">${recommendations.length} results</div>
-        </div>
-        <div class="movies-grid">
-          ${recommendations.map((r,i) => `
-            <div class="m-card" style="animation-delay:${i*0.07}s" onclick="getRecommendations(${r.id})">
-              ${r.poster ? `<img src="${r.poster}" alt="${r.title}" loading="lazy">` : '<div class="m-card-ph">🎬</div>'}
-              <div class="m-card-body">
-                <div class="m-card-title">${r.title}</div>
-                <div style="font-size:0.75rem;color:#4a5568;margin-bottom:6px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;">${r.overview||''}</div>
-                <div class="m-card-foot">
-                  <span class="m-card-year">${r.year}</span>
-                  <span class="m-card-rating">⭐ ${r.rating}</span>
-                </div>
-              </div>
-            </div>
-          `).join('')}
-        </div>
-      </div>
-    `;
-    document.getElementById('results').innerHTML = html;
-    document.getElementById('results').scrollIntoView({behavior:'smooth', block:'start'});
+}
+async function getRecommendations(id){
+  if(!positiveId(id))return;
+  searchController?.abort();searchVersion++;
+  recController?.abort();
+  const active=++recVersion;
+  recController=new AbortController();
+  $('searchResultsBox').classList.remove('show');$('results').replaceChildren();clearError();$('loader').classList.add('show');
+  try{
+    const data=await requestJSON('/recommend/'+id,recController);
+    if(active!==recVersion)return;
+    renderResults(data);
+  }catch(e){
+    if(active===recVersion){
+      error(e.name==='AbortError'?'Recommendations timed out. Try again.':e.message);
+      $('results').replaceChildren(button('pill','Retry recommendations',()=>getRecommendations(id)));
+    }
+  }finally{if(active===recVersion)$('loader').classList.remove('show');}
+}
+function renderResults(data){
+  const movie=data.movie;
+  if(!movie||!positiveId(movie.id)||!Array.isArray(data.recommendations))throw Error('Unexpected movie response.');
+  const selected=element('div','selected-movie'),inner=element('div','selected-inner'),details=element('div');
+  details.style.flex='1';
+  details.append(element('span','sel-label','Now viewing'),element('div','sel-title',movie.title));
+  const meta=element('div','meta-row');
+  meta.append(element('span','badge rating','⭐ '+(movie.rating??0)+'/10'),element('span','badge',movie.year||'—'));
+  if(movie.runtime)meta.append(element('span','badge',movie.runtime+' min'));
+  if(Array.isArray(movie.genres))movie.genres.forEach(g=>meta.append(element('span','badge genre',g)));
+  details.append(meta,element('div','sel-desc',movie.overview||'No overview available.'));
+  inner.append(poster(movie,'poster-img','poster-ph'),details);selected.append(inner);
+  const section=element('div','rec-section'),heading=element('div','sec-header');
+  heading.append(element('div','sec-title','Recommended For You'),element('div','sec-line'),element('span','sec-badge',data.recommendations.length+' results'));
+  const grid=element('div','movies-grid');renderCards(grid,data.recommendations);
+  section.append(heading,element('p','feed-note','Related movies supplied by TMDB.'));
+  if(!data.recommendations.length)section.append(element('p','feed-note','No related movies found. Try another title.'));
+  section.append(grid);$('results').replaceChildren(selected,section);selected.scrollIntoView({block:'start'});
+}
+async function loadPersonalized(){
+  const active=++personalVersion,picks=readPicks(),section=$('personalizedSection'),status=$('personalizedStatus'),grid=$('personalizedGrid');
+  section.hidden=!picks.length;$('clearPicks').hidden=!picks.length;$('pickMovies').textContent=picks.length?'Change picks →':'Pick Movies →';
+  grid.replaceChildren();$('likedRow').replaceChildren();
+  if(!picks.length)return;
+  $('likedRow').replaceChildren(...picks.map(m=>element('span','liked-chip',m.title)));
+  status.textContent='Finding movies based on your picks…';
+  const settled=await Promise.allSettled(picks.map(m=>requestJSON('/recommend/'+m.id)));
+  if(active!==personalVersion)return;
+  const seen=new Set(picks.map(m=>m.id)),movies=[];
+  for(const result of settled){
+    if(result.status==='fulfilled'&&Array.isArray(result.value.recommendations)){
+      for(const m of result.value.recommendations){if(positiveId(m.id)&&!seen.has(m.id)){seen.add(m.id);movies.push(m);}}
+    }
   }
+  renderCards(grid,movies.slice(0,12));
+  if(settled.some(x=>x.status==='rejected')){
+    status.replaceChildren(element('span','','Some picks could not load. '),button('pill','Retry',loadPersonalized));
+  }else status.textContent=movies.length?'':'No related movies found for these picks.';
+}
+$('clearPicks').addEventListener('click',()=>{try{sessionStorage.removeItem(STORE);}catch{}loadPersonalized();});
+loadPopular();loadPersonalized();
 </script>
 </body>
 </html>
