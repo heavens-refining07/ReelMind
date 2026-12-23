@@ -187,3 +187,22 @@ nav.reel-header{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1
 .cursor-smoke-layer{position:fixed;inset:0;overflow:hidden;pointer-events:none!important;z-index:2147483640;contain:strict}
 .cursor-smoke-puff{position:absolute;width:8px;height:8px;background:#a2afcc;box-shadow:3px 0 #d9e5fd,0 3px #a9b7d3,-2px 2px #7584a9,2px -2px #d4e4ff;pointer-events:none!important;will-change:opacity,transform}
 @media(prefers-reduced-motion:reduce),(hover:none),(pointer:coarse){.cursor-smoke-layer{display:none!important}}
+
+/* Browser-local watchlist and India availability, kept below the film's existing reveal. */
+.watchlist-link{font-weight:700;font-size:.8rem;color:var(--ink);background:#d9f5d8;border:2px solid var(--ink);padding:7px 9px;text-decoration:none;box-shadow:2px 2px var(--ink);white-space:nowrap}
+.watchlist-link:hover{background:#fce0ec}
+.film-watchlist-controls{display:flex;justify-content:center;align-items:center;flex-direction:column;gap:5px;margin:5px auto 20px;animation:film-slide-slow .55s ease var(--taste-delay,0ms) both}
+.film-watchlist-status{font-size:.8rem;color:#fff;text-shadow:1px 1px #182135;text-align:center}
+.film-watchlist-status:empty{display:none}
+.film-providers{width:100%;text-align:left;padding:16px 18px;background:#fff4df;border:2px solid var(--ink);box-shadow:3px 3px var(--ink);color:var(--ink);margin:0 auto 20px;animation:film-slide-slow .55s ease var(--taste-delay,0ms) both}
+.movie-dialog .film-providers .detail-heading{color:var(--ink);text-shadow:none;font-size:.85rem;margin-bottom:10px}
+.provider-content{font-size:.84rem;line-height:1.5}
+.provider-row{display:grid;grid-template-columns:110px minmax(0,1fr);gap:10px;align-items:start;border-bottom:1px solid #d9cfe2;padding:8px 0}
+.provider-kind{padding-top:6px;font-size:.8rem}
+.provider-items{display:flex;flex-wrap:wrap;gap:6px}
+.provider-chip{display:inline-flex;align-items:center;gap:6px;border:1px solid #c0adc7;background:#fff9fd;padding:4px 7px;border-radius:4px;max-width:100%;overflow-wrap:anywhere}
+.provider-logo{width:24px;height:24px;object-fit:contain;border-radius:4px}
+.provider-note{font-size:.78rem;color:#4e4965;margin:9px 0 0}
+.provider-link{display:inline-block;color:var(--ink);font-weight:700;margin:12px 0 0;text-decoration:underline}
+@media(max-width:600px){.watchlist-link{font-size:.7rem;padding:5px 6px}.film-providers{padding:12px}.provider-row{grid-template-columns:1fr;gap:4px}.provider-kind{padding-top:0}}
+@media(prefers-reduced-motion:reduce){.film-watchlist-controls,.film-providers{animation:none!important}}
