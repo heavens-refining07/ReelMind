@@ -217,5 +217,66 @@ def movie_night():
         filtered.append(m)
     return jsonify(movie_list({'results': filtered}, 6))
 
+
+def browse_page_number():
+    try:
+        page = int(request.args.get('page', '1'))
+    except ValueError:
+        return None
+    return page if 1 <= page <= 500 else None
+
+def paginated_movies(data, page, exclude=()):
+    if not isinstance(data, dict):
+        raise MovieFeedError()
+    total = data.get('total_pages', 1)
+    total = min(500, max(0, total)) if type(total) is int else 1
+    return {'movies': movie_list(data, 20, exclude), 'page': page, 'total_pages': total}
+
+@app.get('/browse/popular')
+def browse_popular():
+    return render_template('index.html', browse_kind='popular')
+
+@app.get('/browse-feed/popular')
+def browse_popular_feed():
+    page = browse_page_number()
+    if page is None:
+        return jsonify({'error': 'Invalid page.'}), 400
+    data = tmdb_get('/movie/popular', language='en-US', page=page)
+    result = paginated_movies(data, page)
+    result['next'] = {'page': page+1} if page < result['total_pages'] else None
+    return jsonify(result)
+
+@app.get('/similar/<int:movie_id>')
+def similar_page(movie_id):
+    if not 0 < movie_id <= 2147483647:
+        return jsonify({'error': 'Invalid movie.'}), 400
+    return render_template('index.html', browse_kind='similar', browse_movie_id=movie_id)
+
+@app.get('/similar-feed/<int:movie_id>')
+def similar_feed(movie_id):
+    page = browse_page_number()
+    source = request.args.get('source', 'recommendations')
+    if not 0 < movie_id <= 2147483647 or page is None or source not in ('recommendations','similar'):
+        return jsonify({'error': 'Invalid movie or page.'}), 400
+    details = tmdb_get(f'/movie/{movie_id}', language='en-US')
+    movie = format_movie(details)
+    if not movie:
+        return jsonify({'error': 'Movie not found.'}), 404
+    data = tmdb_get(f'/movie/{movie_id}/{source}', language='en-US', page=page)
+    result = paginated_movies(data, page, (movie_id,))
+    # TMDB's recommendation list can be short; continue into its separate similar-movies list.
+    if source == 'recommendations' and page == 1 and not result['movies']:
+        source = 'similar'
+        data = tmdb_get(f'/movie/{movie_id}/similar', language='en-US', page=1)
+        result = paginated_movies(data, 1, (movie_id,))
+    if result['page'] < result['total_pages']:
+        result['next'] = {'page': result['page']+1, 'source': source}
+    elif source == 'recommendations':
+        result['next'] = {'page': 1, 'source': 'similar'}
+    else:
+        result['next'] = None
+    result['movie'] = movie
+    return jsonify(result)
+
 if __name__ == '__main__':
     app.run(host='0.0.0.0', port=int(os.environ.get('PORT', 5000)))
