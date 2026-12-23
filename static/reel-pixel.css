@@ -163,3 +163,23 @@ nav.reel-header{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1
 .browse-more{text-align:center;margin:24px 0 12px}
 .browse-more .pixel-action:disabled{opacity:.65;cursor:wait}
 @media(max-width:600px){#homeContent .sec-header{flex-wrap:wrap}.popular-all{margin-left:auto}.browse-page{padding:0 16px}.browse-title{font-size:1.1rem}}
+
+/* Local taste signals and in-page popular expansion. */
+.taste-panel{display:flex;align-items:center;justify-content:space-between;gap:16px;margin:24px auto 0;padding:14px 20px;border:2px solid var(--ink);background:#fdf0f6;box-shadow:3px 3px var(--ink);width:calc(100% - 48px)}
+.taste-panel strong{font-size:.94rem;color:var(--ink)}.taste-note{font-size:.81rem;color:var(--muted);margin-top:4px;line-height:1.45}
+.taste-panel-controls{display:flex;align-items:center;gap:9px;flex-wrap:wrap;justify-content:flex-end}.taste-panel-controls label{display:flex;align-items:center;gap:5px;font-size:.83rem;color:var(--ink);white-space:nowrap}
+.taste-panel-controls input{accent-color:var(--green);width:16px;height:16px}
+.taste-panel-controls button[hidden],#popularMore[hidden],.m-card[hidden]{display:none!important}
+.film-taste-controls{display:flex;justify-content:center;align-items:center;flex-wrap:wrap;gap:7px;margin:8px auto 24px;animation:film-slide-slow .55s ease var(--taste-delay,0ms) both}
+.film-taste-label{color:#fff;text-shadow:1px 1px #182135;font-size:.83rem;flex-basis:100%;margin:0 0 3px;text-align:center}
+.taste-action{font:600 .8rem 'Outfit',sans-serif;color:var(--ink);background:#fdf3fa;border:2px solid var(--ink);border-radius:9999px;padding:8px 12px;cursor:pointer;box-shadow:2px 2px var(--ink)}
+.taste-action[aria-pressed="true"]{background:var(--mint);box-shadow:2px 2px var(--ink),0 0 0 2px white}
+.taste-action:hover{background:#ffe1ed}
+@media(max-width:600px){.taste-panel{width:calc(100% - 32px);padding:13px 14px;flex-wrap:wrap}.taste-panel-controls{justify-content:flex-start}.film-taste-controls{gap:6px}.taste-action{font-size:.75rem;padding:8px 10px}}
+@media(prefers-reduced-motion:reduce){.film-taste-controls{animation:none!important}}
+/* One tiny native desktop pixel cursor, no tracking scripts or animated pointer. */
+@media(hover:hover) and (pointer:fine){
+  body{cursor:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' shape-rendering='crispEdges'%3E%3Cpath fill='%23293452' d='M10 1h4v6h3v3h6v4h-6v3h-3v6h-4v-6H7v-3H1v-4h6V7h3z'/%3E%3Cpath fill='%23b8efc9' d='M11 3h2v7h8v2h-8v9h-2v-9H3v-2h8z'/%3E%3Cpath fill='%23ffffff' d='M10 10h2v2h-2z'/%3E%3C/svg%3E") 12 12,auto}
+  .m-card,.m-card *,.movie-card,.movie-card *,.search-result-item,.search-result-item *{cursor:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' shape-rendering='crispEdges'%3E%3Cpath fill='%23293452' d='M3 2h5v3h4v3h4v2h4v4h-4v2h-4v3H8v3H3z'/%3E%3Cpath fill='%23b8efc9' d='M5 5h3v3h4v3h4v2h-4v3H8v3H5z'/%3E%3Cpath fill='%23ffffff' d='M5 5h2v10H5z'/%3E%3C/svg%3E") 18 12,pointer}
+  input[type="text"],input[type="search"],textarea{cursor:text!important}
+}
