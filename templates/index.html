@@ -356,25 +356,32 @@ async function animatePoster(m,origin,active){
   if(active===detailVersion&&dialog.open){restoreSource();flightAnimation?.cancel();flightAnimation=null;}
   return {card,stage};
 }
+
 function renderDetail(m,stage){
   const meta=element('div','film-facts');
   const rating=element('span','badge rating',m.rating>0?'★ '+m.rating+'/10':'Not rated');
   const year=element('span','badge',m.year||'—');
   const runtime=element('span','badge',m.runtime?m.runtime+' min':'Runtime unavailable');
   const genres=element('div','film-genres');
-  if(Array.isArray(m.genres)&&m.genres.length)m.genres.forEach(g=>genres.append(element('span','badge genre',g)));
-  else genres.append(element('span','badge','Genre unavailable'));
+  if(Array.isArray(m.genres)&&m.genres.length)m.genres.forEach((g,i)=>genres.append(reveal(element('span','badge genre',g),3450+i*150)));
+  else genres.append(reveal(element('span','badge','Genre unavailable'),3450));
   const facts=element('section','film-facts-panel');
-  meta.append(reveal(rating,140),reveal(runtime,220),reveal(year,280),reveal(genres,340));
-  facts.append(reveal(element('h2','detail-title',m.title),40),meta);
-  const story=element('section','film-story-panel');
-  const storyInner=element('div','film-story-inner'),actions=element('div','detail-actions');
+  const title=reveal(element('h2','detail-title',m.title),600);title.classList.add('film-title-slide');
+  meta.append(reveal(rating,2700),reveal(runtime,2950),reveal(year,3200),genres);
+  facts.append(title,meta);
+  const lastGenre=3450+Math.max(0,genres.children.length-1)*150;
+  const storyStart=lastGenre+850;
+  const story=element('section','film-story-panel');story.style.setProperty('--story-start',storyStart+'ms');
+  const storyInner=element('div','film-story-inner');
+  storyInner.append(reveal(element('h3','detail-heading','THE STORY'),storyStart+350),reveal(element('p','detail-synopsis',m.overview||'No synopsis available for this film.'),storyStart+900));
+  story.append(storyInner);
+  const actions=element('div','detail-actions film-action-pop');
+  actions.style.setProperty('--action-start',(storyStart+1800)+'ms');
   const trailer=trailerURL(m.trailer);
   if(trailer){const link=element('a','pixel-action detail-trailer','▶ Watch official trailer');link.href=trailer;link.target='_blank';link.rel='noopener noreferrer';actions.append(link);}
   actions.append(button('pixel-action','Find similar films →',()=>{dialog.close();getRecommendations(m.id);}));
-  storyInner.append(reveal(element('h3','detail-heading','THE STORY'),740),reveal(element('p','detail-synopsis',m.overview||'No synopsis available for this film.'),1000),actions);
-  if(!trailer)storyInner.append(reveal(element('p','feed-note','No official trailer listed.'),1320));
-  story.append(storyInner);facts.append(story);stage.append(facts);
+  if(!trailer)storyInner.append(reveal(element('p','feed-note','No official trailer listed.'),storyStart+1200));
+  facts.append(story,actions);stage.append(facts);
   const backdrop=imageURL(m.backdrop,'w1280');
   if(backdrop){const img=element('img','film-backdrop');img.src=backdrop;img.alt='';img.addEventListener('error',()=>img.remove(),{once:true});stage.prepend(img);}
   dialog.classList.add('detail-settled');stage.classList.add('film-revealing');
