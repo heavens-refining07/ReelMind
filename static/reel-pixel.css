@@ -125,3 +125,11 @@ button:focus-visible,a:focus-visible{outline:3px solid #6f3bb5;outline-offset:4p
 #personalizedStatus:empty{display:none}
 .rec-section .sec-title{min-width:0;overflow-wrap:anywhere}
 @media(max-width:600px){.seed-groups{gap:20px}.seed-cards{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.seed-heading{font-size:1rem}}
+
+/* Small original cloud cinema mascot; independent of navigation and content. */
+nav.reel-header{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center}
+.reel-header .nav-brand{justify-self:start}
+.reel-header .nav-right,.reel-header .nav-step{justify-self:end;min-width:0}
+.reel-header-art{display:block;width:144px;height:72px;object-fit:contain;image-rendering:pixelated;user-select:none;pointer-events:none}
+@media(max-width:600px){.reel-header-art{width:108px;height:54px}.reel-header .nav-right{gap:6px}.reel-header .nav-step{text-align:right;max-width:100px;overflow-wrap:anywhere}}
+@media(max-width:420px){.reel-header-art{width:80px;height:48px}.reel-header .nav-brand{font-size:.75rem}.reel-header .nav-user{font-size:.7rem}.reel-header .btn-logout{padding:5px 5px;font-size:.65rem}.reel-header .nav-step{font-size:.65rem;max-width:84px}.reel-header .nav-right{flex-wrap:wrap;justify-content:flex-end;gap:3px}}
