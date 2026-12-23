@@ -136,6 +136,7 @@
   <div class="onboard-cta-text"><strong>Personalize your feed</strong><br>Choose three films you like. Picks stay in this browser tab for this demo only.</div>
   <button class="btn-onboard" id="pickMovies" onclick="window.location='/onboarding'">Pick Movies →</button>
 </div>
+<section class="section taste-panel" aria-label="Your movie taste" id="tastePanel"><div><strong>Your taste</strong><p id="tasteSummary" class="taste-note">Like films to tune your recommendations. Feedback stays in this browser.</p></div><div class="taste-panel-controls"><label><input type="checkbox" id="hideWatched" checked> Hide watched</label><button class="pill" type="button" id="clearTaste" hidden>Clear feedback</button><button class="pill" type="button" id="undoTasteClear" hidden>Undo clear</button></div></section>
 <section class="section night-panel" aria-labelledby="nightTitle">
   <div class="sec-header"><h2 class="sec-title" id="nightTitle">Movie Night Finder</h2><span class="sec-line"></span><span class="sec-badge">✦ Discover</span></div>
   <p class="night-intro">How much time do you have tonight?</p>
@@ -155,7 +156,7 @@
 </section>
 <section class="section">
   <div class="sec-header"><div class="sec-title">Popular Now</div><div class="sec-line"></div><div class="sec-badge amber">Popular on TMDB</div><a class="pixel-action popular-all" href="/browse/popular">View all popular movies →</a></div>
-  <div class="feed-note" id="popularStatus" aria-live="polite">Loading movies…</div><div class="movies-grid" id="popularGrid"></div>
+  <div class="feed-note" id="popularStatus" aria-live="polite">Loading movies…</div><div class="movies-grid" id="popularGrid"></div><div class="browse-more"><button class="pixel-action" type="button" id="popularMore" hidden>Load more popular movies ↓</button></div>
 </section>
 <div class="loader" id="loader" role="status"><div class="spinner"></div><p style="color:var(--muted);font-size:0.85rem;">Finding recommendations…</p></div>
 <div class="error-msg" id="errorMsg" role="alert"></div>
@@ -178,6 +179,69 @@
 const STORE='reelmind_guest_picks_v1';
 const $=id=>document.getElementById(id);
 const positiveId=value=>Number.isSafeInteger(value)&&value>0&&value<=2147483647;
+
+const TASTE_STORE='reelmind_local_taste_v1';
+let tasteSaved=true,tasteUndo=null,tasteState=readTaste();
+function readTaste(){
+  const empty={hideWatched:true,items:{}};
+  try{
+    const raw=JSON.parse(localStorage.getItem(TASTE_STORE)||'null');
+    if(!raw||typeof raw!=='object')return empty;
+    const items={};
+    if(raw.items&&typeof raw.items==='object')for(const [k,v] of Object.entries(raw.items).slice(0,200)){
+      if(!v||!positiveId(Number(k))||String(Number(k))!==k||typeof v.title!=='string')continue;
+      items[k]={title:v.title.slice(0,200),liked:v.liked===true&&v.notForMe!==true,notForMe:v.notForMe===true,seen:v.seen===true,updated:Number.isFinite(v.updated)?v.updated:0};
+    }
+    return {hideWatched:raw.hideWatched!==false,items};
+  }catch{tasteSaved=false;return empty;}
+}
+function writeTaste(){
+  const entries=Object.entries(tasteState.items).filter(([,v])=>v.liked||v.notForMe||v.seen).sort((a,b)=>b[1].updated-a[1].updated).slice(0,200);
+  tasteState.items=Object.fromEntries(entries);
+  try{localStorage.setItem(TASTE_STORE,JSON.stringify(tasteState));tasteSaved=true;}catch{tasteSaved=false;}
+}
+function tasteFor(id){return tasteState.items[String(id)]||{liked:false,notForMe:false,seen:false};}
+function hiddenByTaste(id){const t=tasteFor(id);return t.notForMe||(tasteState.hideWatched&&t.seen);}
+function toggleTaste(m,kind){
+  const t={...tasteFor(m.id),title:m.title,updated:Date.now()};
+  t[kind]=!t[kind];
+  if(kind==='liked'&&t.liked)t.notForMe=false;
+  if(kind==='notForMe'&&t.notForMe)t.liked=false;
+  tasteState.items[String(m.id)]=t;tasteUndo=null;writeTaste();refreshTaste();
+}
+function visibleCardCount(grid){return [...grid.querySelectorAll('.m-card')].filter(c=>!c.hidden).length;}
+function applyTasteVisibility(){
+  document.querySelectorAll('.m-card[data-movie-id]').forEach(c=>{c.hidden=hiddenByTaste(Number(c.dataset.movieId));});
+}
+function updateTastePanel(){
+  const rows=Object.values(tasteState.items),likes=rows.filter(t=>t.liked).length,hidden=rows.filter(t=>t.notForMe||(tasteState.hideWatched&&t.seen)).length;
+  $('hideWatched').checked=tasteState.hideWatched;
+  $('tasteSummary').textContent=(likes||hidden?likes+' liked · '+hidden+' hidden. ':'Like films to tune recommendations. ')+(tasteSaved?'Feedback stays in this browser.':'Feedback stays in this open page only.');
+  $('clearTaste').hidden=!rows.length;$('undoTasteClear').hidden=!tasteUndo;
+}
+function refreshTaste(){
+  updateTastePanel();applyTasteVisibility();
+  if(!browseMode)loadPersonalized();
+  if($('nightGrid').querySelectorAll('.m-card').length){
+    const total=$('nightGrid').querySelectorAll('.m-card').length,visible=visibleCardCount($('nightGrid'));
+    $('nightStatus').textContent=visible+' films match your choices.'+(visible<total?' '+(total-visible)+' hidden by your taste feedback.':'');
+  }
+  if(browseMode&&$('browseGrid').querySelectorAll('.m-card').length){
+    const total=$('browseGrid').querySelectorAll('.m-card').length,visible=visibleCardCount($('browseGrid'));
+    $('browseStatus').textContent=visible+' films'+(total>visible?' · '+(total-visible)+' hidden by your taste feedback.':'');
+  }
+}
+function tasteButtons(movie){
+  const box=element('div','film-taste-controls');
+  const hint=element('span','film-taste-label','Tune your next picks');
+  const defs=[['liked','♥ Like'],['notForMe','× Not for me'],['seen','✓ Already watched']];
+  const buttons=defs.map(([key,label])=>{
+    const b=button('taste-action',label,()=>{toggleTaste(movie,key);sync();});b.setAttribute('aria-pressed','false');return b;
+  });
+  function sync(){const t=tasteFor(movie.id);defs.forEach(([key],i)=>buttons[i].setAttribute('aria-pressed',String(!!t[key])));}
+  box.append(hint,...buttons);sync();return box;
+}
+
 let searchVersion=0,recVersion=0,personalVersion=0,searchController,recController;
 function element(tag,cls,text){
   const node=document.createElement(tag); if(cls)node.className=cls;
@@ -220,7 +284,7 @@ function error(text){$('errorMsg').textContent=text;$('errorMsg').classList.add(
 function clearError(){$('errorMsg').classList.remove('show');$('errorMsg').textContent='';}
 function card(m){
   const node=button('m-card',undefined,()=>openDetail(m.id,m,node));
-  node.setAttribute('aria-label','View movie details for '+m.title);
+  node.setAttribute('aria-label','View movie details for '+m.title);node.dataset.movieId=String(m.id);node.hidden=hiddenByTaste(m.id);
   node.append(poster(m,'','m-card-ph'));
   const body=element('div','m-card-body');
   body.append(element('div','m-card-title',m.title));
@@ -234,17 +298,38 @@ function renderCards(container,movies){
 function setQuick(movie,origin){
   $('searchInput').value=movie.title; openDetail(movie.id,movie,origin);
 }
+
+let popularNext=1,popularBusy=false,popularSeen=new Set();
 async function loadPopular(){
-  const status=$('popularStatus');
+  const status=$('popularStatus'),more=$('popularMore');
   try{
     const movies=await requestJSON('/popular');
     if(!Array.isArray(movies))throw Error('Could not load popular movies.');
+    popularSeen=new Set(movies.filter(m=>m&&positiveId(m.id)).map(m=>m.id));popularNext=1;
     status.textContent=movies.length?'':'No movies are available right now.';
-    renderCards($('popularGrid'),movies);
+    renderCards($('popularGrid'),movies);more.hidden=!movies.length;
   }catch(e){
     status.replaceChildren(element('span','','Popular movies could not load. '),button('pill','Retry',loadPopular));
   }
 }
+async function loadMorePopular(){
+  if(popularBusy||!popularNext)return;
+  popularBusy=true;const status=$('popularStatus'),grid=$('popularGrid'),more=$('popularMore');
+  more.disabled=true;status.textContent='Loading more popular films…';
+  try{
+    const data=await requestJSON('/browse-feed/popular?page='+popularNext);
+    if(!Array.isArray(data?.movies))throw Error('Unexpected popular results.');
+    let added=0;
+    for(const m of data.movies){
+      if(!m||!positiveId(m.id)||typeof m.title!=='string'||popularSeen.has(m.id))continue;
+      popularSeen.add(m.id);grid.append(card(m));added++;
+    }
+    popularNext=Number.isInteger(data.next?.page)?data.next.page:null;
+    status.textContent=visibleCardCount(grid)+' popular films'+(added?'': ' · No new unique films in this batch.')+(popularNext?'':' · End of results.');
+  }catch(e){status.replaceChildren(element('span','',e.message+' '),button('pill','Retry',loadMorePopular));}
+  finally{popularBusy=false;more.disabled=false;more.hidden=!popularNext;}
+}
+$('popularMore').addEventListener('click',loadMorePopular);
 $('searchForm').addEventListener('submit',e=>{e.preventDefault();doSearch();});
 async function doSearch(){
   const query=$('searchInput').value.trim();
@@ -309,7 +394,7 @@ function renderResults(data){
 }
 
 function groupBySeed(picks,settled,limit=12){
-  const seen=new Set(picks.map(p=>p.id));
+  const seen=new Set([...picks.map(p=>p.id),...readPicks().map(p=>p.id)]);
   const groups=picks.map((seed,i)=>{
     const result=settled[i];
     return {seed,unavailable:result?.status!=='fulfilled'||!Array.isArray(result.value?.recommendations),
@@ -322,7 +407,7 @@ function groupBySeed(picks,settled,limit=12){
     for(const group of groups){
       while(group.cursor<group.source.length){
         const m=group.source[group.cursor++];
-        if(!m||!positiveId(m.id)||typeof m.title!=='string'||seen.has(m.id))continue;
+        if(!m||!positiveId(m.id)||typeof m.title!=='string'||seen.has(m.id)||hiddenByTaste(m.id))continue;
         seen.add(m.id);group.movies.push(m);count++;progress=true;break;
       }
       if(count===limit)break;
@@ -330,19 +415,23 @@ function groupBySeed(picks,settled,limit=12){
   }
   return groups;
 }
+
 async function loadPersonalized(){
-  const active=++personalVersion,picks=readPicks(),section=$('personalizedSection'),status=$('personalizedStatus'),grid=$('personalizedGrid');
-  section.hidden=!picks.length;$('clearPicks').hidden=!picks.length;$('pickMovies').textContent=picks.length?'Change picks →':'Pick Movies →';
+  const active=++personalVersion,original=readPicks(),section=$('personalizedSection'),status=$('personalizedStatus'),grid=$('personalizedGrid');
+  const originalIds=new Set(original.map(m=>m.id));
+  const extra=Object.entries(tasteState.items).filter(([k,t])=>t.liked&&!t.notForMe&&!originalIds.has(Number(k))).sort((a,b)=>b[1].updated-a[1].updated).slice(0,2).map(([k,t])=>({id:Number(k),title:t.title,likedSeed:true}));
+  const picks=[...original.filter(m=>!tasteFor(m.id).notForMe),...extra];
+  section.hidden=!picks.length&&!original.length;$('clearPicks').hidden=!original.length;$('pickMovies').textContent=original.length?'Change picks →':'Pick Movies →';
   grid.replaceChildren();$('likedRow').replaceChildren();
-  if(!picks.length){status.textContent='';return;}
-  $('likedRow').replaceChildren(...picks.map(m=>element('span','liked-chip',m.title)));
-  status.textContent='Finding movies based on your picks…';
+  if(!picks.length){status.textContent=original.length?'Your current picks are hidden by taste feedback. Change picks or undo feedback.':'';return;}
+  $('likedRow').replaceChildren(...original.map(m=>element('span','liked-chip',m.title)),...extra.map(m=>element('span','liked-chip','♥ '+m.title)));
+  status.textContent='Finding movies based on your taste…';
   const settled=await Promise.allSettled(picks.map(m=>requestJSON('/recommend/'+m.id)));
   if(active!==personalVersion)return;
   const groups=groupBySeed(picks,settled);
   for(const group of groups){
     if(!group.movies.length)continue;
-    const row=element('section','seed-group'),heading=element('h3','seed-heading','Because you picked '+group.seed.title);
+    const row=element('section','seed-group'),heading=element('h3','seed-heading',(group.seed.likedSeed?'Because you liked ':'Because you picked ')+group.seed.title);
     heading.id='seed-heading-'+group.seed.id;row.setAttribute('aria-labelledby',heading.id);
     const cards=element('div','movies-grid seed-cards');renderCards(cards,group.movies);
     row.append(heading,cards);grid.append(row);
@@ -351,7 +440,7 @@ async function loadPersonalized(){
   const failed=groups.filter(g=>g.unavailable);
   const total=groups.reduce((n,g)=>n+g.movies.length,0);
   const notes=[];
-  if(!total&&!failed.length)notes.push('No related movies found for these picks.');
+  if(!total&&!failed.length)notes.push('No visible related movies found for these picks.');
   else if(empty.length)notes.push('No additional unique matches for '+empty.join(', ')+'.');
   if(failed.length)notes.push('Could not load '+failed.map(g=>g.seed.title).join(', ')+'. ');
   status.replaceChildren(element('span','',notes.join(' ')));
@@ -427,7 +516,7 @@ function renderDetail(m,stage){
   if(trailer){const link=element('a','pixel-action detail-trailer','▶ Watch official trailer');link.href=trailer;link.target='_blank';link.rel='noopener noreferrer';actions.append(link);}
   actions.append(button('pixel-action','Find similar films →',()=>{dialog.close();window.location.href='/similar/'+m.id;}));
   if(!trailer)storyInner.append(reveal(element('p','feed-note','No official trailer listed.'),storyStart+1200));
-  facts.append(story,actions);stage.append(facts);
+  const feedback=tasteButtons(m);feedback.style.setProperty('--taste-delay',(storyStart+2350)+'ms');facts.append(story,actions,feedback);stage.append(facts);
   const backdrop=imageURL(m.backdrop,'w1280');
   if(backdrop){const img=element('img','film-backdrop');img.src=backdrop;img.alt='';img.addEventListener('error',()=>img.remove(),{once:true});stage.prepend(img);}
   dialog.classList.add('detail-settled');stage.classList.add('film-revealing');
@@ -466,7 +555,7 @@ async function discoverNight(){
     if(active!==nightVersion)return;
     if(!Array.isArray(movies))throw Error('Unexpected film results.');
     renderCards(nightGrid,movies);
-    nightStatus.textContent=movies.length?movies.length+' films match your choices.':'No films match these filters. Try a longer time budget or lower rating.';
+    const visible=visibleCardCount(nightGrid);nightStatus.textContent=movies.length?visible+' films match your choices.'+(visible<movies.length?' '+(movies.length-visible)+' hidden by your taste feedback.':''):'No films match these filters. Try a longer time budget or lower rating.';
   }catch(e){
     if(active!==nightVersion)return;
     nightStatus.replaceChildren(element('span','',e.name==='AbortError'?'Search timed out. ':e.message+' '),button('pill','Retry',discoverNight));
@@ -500,13 +589,18 @@ async function loadBrowse(){
       browseSeen.add(m.id);grid.append(card(m));added++;
     }
     browseNext=data.next&&Number.isInteger(data.next.page)&&data.next.page>0?data.next:null;
-    status.textContent=browseSeen.size?browseSeen.size+' films'+(added===0&&browseNext?' · No new unique movies on this page.':browseNext?'':' · End of results.'):(browseNext?'No movies on this page; try Load more.':'No movies found.');
+    const visible=visibleCardCount(grid);status.textContent=browseSeen.size?visible+' films'+(visible<browseSeen.size?' · '+(browseSeen.size-visible)+' hidden.':'')+(added===0&&browseNext?' · No new unique movies on this page.':browseNext?'':' · End of results.'):(browseNext?'No movies on this page; try Load more.':'No movies found.');
   }catch(e){
     status.replaceChildren(element('span','',e.name==='AbortError'?'Loading timed out. ':e.message+' '),button('pill','Retry',loadBrowse));
   }finally{browseBusy=false;more.hidden=!browseNext;more.disabled=false;}
 }
 $('browseMore').addEventListener('click',loadBrowse);
 
+
+$('hideWatched').addEventListener('change',()=>{tasteState.hideWatched=$('hideWatched').checked;tasteUndo=null;writeTaste();refreshTaste();});
+$('clearTaste').addEventListener('click',()=>{tasteUndo=JSON.stringify(tasteState);tasteState.items={};writeTaste();refreshTaste();});
+$('undoTasteClear').addEventListener('click',()=>{if(tasteUndo){tasteState=JSON.parse(tasteUndo);tasteUndo=null;writeTaste();refreshTaste();}});
+updateTastePanel();
 if(browseMode)loadBrowse();else {loadPopular();loadPersonalized();}
 </script>
 </body>
