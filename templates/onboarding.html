@@ -75,14 +75,16 @@
   @media(max-width:600px){nav{padding:0 16px}.nav-step{font-size:.72rem}.bottom-bar{gap:8px}.selected-count{font-size:.75rem}.btn-continue,.btn-skip{padding:12px 14px;font-size:.8rem}.mb-bar{height:100px}}
   @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;scroll-behavior:auto!important;transition:none!important}}
 </style>
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/static/reel-pixel.css">
 </head>
 <body>
 <nav><div class="nav-brand">ReelMind</div><div class="nav-step">Optional guest picks</div></nav>
 <div class="hero">
   <div class="hero-eyebrow">✦ Personalise Your Experience</div>
   <h1 class="hero-title">Pick Movies <span>You Like</span></h1>
-  <p class="hero-sub">Select three favourites to tailor this demo. No account is needed; selections stay in this tab only.</p>
-  <div class="progress-wrap"><div class="progress-label"><span id="progressText">0 selected</span><span>Select 3 · <button type="button" class="genre-btn" id="clearSelection">Clear</button></span></div><div class="progress-bar"><div class="progress-fill" id="progressFill"></div></div></div>
+  <p class="hero-sub">Choose a genre, then tap three movies you love. Change genres any time; your picks stay in this tab only. No sign-in needed.</p>
+  <div class="progress-wrap"><div class="progress-label"><span id="progressText">0 selected</span><span>Select 3 · <button type="button" class="genre-btn" id="clearSelection">Clear</button></span></div><div class="progress-bar"><div class="progress-fill" id="progressFill"></div></div><div id="pickedNames" class="picked-names" aria-live="polite"></div></div>
 </div>
 <div class="genre-filter" id="genreFilter">
   <button class="genre-btn active" data-genre="28" aria-pressed="true">Action</button>
@@ -115,6 +117,7 @@ try{
 }catch{}
 function updateCounter(){
   const count=selectedMovies.length;
+  $('pickedNames').replaceChildren(...selectedMovies.map(m=>{const b=el('button','genre-btn','✓ '+m.title+' ×');b.type='button';b.setAttribute('aria-label','Remove '+m.title);b.addEventListener('click',()=>{selectedMovies=selectedMovies.filter(x=>x.id!==m.id);if(allMoviesByGenre.has(currentGenre))renderMovies(allMoviesByGenre.get(currentGenre));updateCounter();});return b;}));
   $('countNum').textContent=count;$('progressText').textContent=count+' selected';
   $('progressFill').style.width=count/3*100+'%';$('continueBtn').disabled=count!==3;$('continueBtn').classList.toggle('active',count===3);
 }
