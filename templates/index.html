@@ -138,7 +138,7 @@
 </div>
 <section class="section" id="personalizedSection" hidden>
   <div class="sec-header"><div class="sec-title">Picked For You</div><div class="sec-line"></div><div class="sec-badge">Based on your picks</div></div>
-  <div class="liked-row" id="likedRow"></div><div class="feed-note" id="personalizedStatus" aria-live="polite"></div><div class="movies-grid" id="personalizedGrid"></div>
+  <div class="liked-row" id="likedRow"></div><div class="feed-note" id="personalizedStatus" aria-live="polite"></div><div class="seed-groups" id="personalizedGrid"></div>
 </section>
 <section class="section">
   <div class="sec-header"><div class="sec-title">Popular Now</div><div class="sec-line"></div><div class="sec-badge amber">Popular on TMDB</div></div>
@@ -281,35 +281,61 @@ function renderResults(data){
   details.append(meta,element('div','sel-desc',movie.overview||'No overview available.'));
   inner.append(poster(movie,'poster-img','poster-ph'),details);selected.append(inner);
   const section=element('div','rec-section'),heading=element('div','sec-header');
-  heading.append(element('div','sec-title','Recommended For You'),element('div','sec-line'),element('span','sec-badge',data.recommendations.length+' results'));
+  heading.append(element('div','sec-title','More like '+movie.title),element('div','sec-line'),element('span','sec-badge',data.recommendations.length+' results'));
   const grid=element('div','movies-grid');renderCards(grid,data.recommendations);
-  section.append(heading,element('p','feed-note','Related movies supplied by TMDB.'));
+  section.append(heading);
   if(!data.recommendations.length)section.append(element('p','feed-note','No related movies found. Try another title.'));
   section.append(grid);$('results').replaceChildren(selected,section);selected.scrollIntoView({block:'start'});
+}
+
+function groupBySeed(picks,settled,limit=12){
+  const seen=new Set(picks.map(p=>p.id));
+  const groups=picks.map((seed,i)=>{
+    const result=settled[i];
+    return {seed,unavailable:result?.status!=='fulfilled'||!Array.isArray(result.value?.recommendations),
+      source:result?.status==='fulfilled'&&Array.isArray(result.value?.recommendations)?result.value.recommendations:[],cursor:0,movies:[]};
+  });
+  let count=0,progress=true;
+  // Round-robin by seed, skipping duplicates and selected films without consuming a slot.
+  while(count<limit&&progress){
+    progress=false;
+    for(const group of groups){
+      while(group.cursor<group.source.length){
+        const m=group.source[group.cursor++];
+        if(!m||!positiveId(m.id)||typeof m.title!=='string'||seen.has(m.id))continue;
+        seen.add(m.id);group.movies.push(m);count++;progress=true;break;
+      }
+      if(count===limit)break;
+    }
+  }
+  return groups;
 }
 async function loadPersonalized(){
   const active=++personalVersion,picks=readPicks(),section=$('personalizedSection'),status=$('personalizedStatus'),grid=$('personalizedGrid');
   section.hidden=!picks.length;$('clearPicks').hidden=!picks.length;$('pickMovies').textContent=picks.length?'Change picks →':'Pick Movies →';
   grid.replaceChildren();$('likedRow').replaceChildren();
-  if(!picks.length)return;
+  if(!picks.length){status.textContent='';return;}
   $('likedRow').replaceChildren(...picks.map(m=>element('span','liked-chip',m.title)));
   status.textContent='Finding movies based on your picks…';
   const settled=await Promise.allSettled(picks.map(m=>requestJSON('/recommend/'+m.id)));
   if(active!==personalVersion)return;
-  const seen=new Set(picks.map(m=>m.id)),movies=[];
-  const lists=settled.filter(r=>r.status==='fulfilled'&&Array.isArray(r.value.recommendations)).map(r=>r.value.recommendations);
-  // Interleave each preference's ranked list so all three can contribute.
-  for(let i=0;i<6&&movies.length<12;i++){
-    for(const list of lists){
-      const m=list[i];
-      if(m&&positiveId(m.id)&&!seen.has(m.id)){seen.add(m.id);movies.push(m);}
-      if(movies.length===12)break;
-    }
+  const groups=groupBySeed(picks,settled);
+  for(const group of groups){
+    if(!group.movies.length)continue;
+    const row=element('section','seed-group'),heading=element('h3','seed-heading','Because you picked '+group.seed.title);
+    heading.id='seed-heading-'+group.seed.id;row.setAttribute('aria-labelledby',heading.id);
+    const cards=element('div','movies-grid seed-cards');renderCards(cards,group.movies);
+    row.append(heading,cards);grid.append(row);
   }
-  renderCards(grid,movies);
-  if(settled.some(x=>x.status==='rejected')){
-    status.replaceChildren(element('span','','Some picks could not load. '),button('pill','Retry',loadPersonalized));
-  }else status.textContent=movies.length?'':'No related movies found for these picks.';
+  const empty=groups.filter(g=>!g.unavailable&&!g.movies.length).map(g=>g.seed.title);
+  const failed=groups.filter(g=>g.unavailable);
+  const total=groups.reduce((n,g)=>n+g.movies.length,0);
+  const notes=[];
+  if(!total&&!failed.length)notes.push('No related movies found for these picks.');
+  else if(empty.length)notes.push('No additional unique matches for '+empty.join(', ')+'.');
+  if(failed.length)notes.push('Could not load '+failed.map(g=>g.seed.title).join(', ')+'. ');
+  status.replaceChildren(element('span','',notes.join(' ')));
+  if(failed.length)status.append(button('pill','Retry',loadPersonalized));
 }
 $('clearPicks').addEventListener('click',()=>{try{sessionStorage.removeItem(STORE);}catch{}loadPersonalized();});
 
