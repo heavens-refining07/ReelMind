@@ -174,6 +174,49 @@ def movie_detail(movie_id):
     return jsonify(movie)
 
 
+
+@app.get('/watchlist')
+def watchlist_page():
+    return render_template('index.html', browse_kind='watchlist')
+
+@app.get('/movie/<int:movie_id>/watch-providers')
+def movie_watch_providers(movie_id):
+    if not 0 < movie_id <= 2147483647:
+        return jsonify({'error': 'Invalid movie.'}), 400
+    data = tmdb_get(f'/movie/{movie_id}/watch/providers')
+    if data is None:
+        return jsonify({'error': 'Movie not found.'}), 404
+    regions = data.get('results')
+    if not isinstance(regions, dict):
+        raise MovieFeedError()
+    region = regions.get('IN')
+    if not isinstance(region, dict):
+        return jsonify({'groups': [], 'link': None, 'region': 'IN'})
+    groups = []
+    for kind, label in [('flatrate', 'Subscription'), ('free', 'Free'), ('ads', 'With ads'),
+                        ('rent', 'Rent'), ('buy', 'Buy')]:
+        rows = region.get(kind)
+        providers, seen = [], set()
+        for row in (rows if isinstance(rows, list) else []):
+            if not isinstance(row, dict):
+                continue
+            name, pid, path = row.get('provider_name'), row.get('provider_id'), row.get('logo_path')
+            if not isinstance(name, str) or not name.strip() or name in seen or type(pid) is not int or pid <= 0:
+                continue
+            seen.add(name)
+            logo = ('https://image.tmdb.org/t/p/w92' + path
+                    if isinstance(path, str) and re.fullmatch(r'/[A-Za-z0-9_.-]+', path) else None)
+            providers.append({'name': name[:100], 'logo': logo})
+        if providers:
+            groups.append({'kind': kind, 'label': label, 'providers': providers})
+    link = region.get('link')
+    # Trust only the canonical TMDB film watch page for this exact movie and India.
+    if not isinstance(link, str) or not re.fullmatch(
+            rf'https://www\.themoviedb\.org/movie/{movie_id}(?:-[A-Za-z0-9%_.-]+)?/watch\?locale=IN', link):
+        link = None
+    return jsonify({'groups': groups, 'link': link, 'region': 'IN'})
+
+
 @app.get('/movie-night')
 def movie_night():
     # Only predefined choices reach the upstream Discover endpoint.
