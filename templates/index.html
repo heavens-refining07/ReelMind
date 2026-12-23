@@ -118,10 +118,11 @@
 </head>
 <body>
 <nav class="reel-header">
-  <div class="nav-brand">ReelMind</div>
+  <a class="nav-brand" href="/">ReelMind</a>
   <img class="reel-header-art" src="/static/reel-cloud-cinema.svg" width="160" height="80" alt="" aria-hidden="true">
   <div class="nav-right"><span class="nav-user">Guest demo</span><button class="btn-logout" id="clearPicks" hidden>Clear picks</button></div>
 </nav>
+<main id="homeContent" {% if browse_kind %}hidden{% endif %}>
 <div class="hero">
   <h1 class="hero-title">Find Your <span>Next Film</span></h1>
   <p class="hero-sub">Search for a movie and discover related films from the TMDB catalog. No account required.</p>
@@ -135,18 +136,39 @@
   <div class="onboard-cta-text"><strong>Personalize your feed</strong><br>Choose three films you like. Picks stay in this browser tab for this demo only.</div>
   <button class="btn-onboard" id="pickMovies" onclick="window.location='/onboarding'">Pick Movies →</button>
 </div>
+<section class="section night-panel" aria-labelledby="nightTitle">
+  <div class="sec-header"><h2 class="sec-title" id="nightTitle">Movie Night Finder</h2><span class="sec-line"></span><span class="sec-badge">✦ Discover</span></div>
+  <p class="night-intro">How much time do you have tonight?</p>
+  <form id="nightForm" class="night-form">
+    <label>Genre<select id="nightGenre" name="genre"><option value="any">Any genre</option><option value="28">Action</option><option value="35">Comedy</option><option value="18">Drama</option><option value="27">Horror</option><option value="10749">Romance</option><option value="878">Sci-fi</option><option value="53">Thriller</option><option value="16">Animation</option><option value="12">Adventure</option></select></label>
+    <label>Time budget<select id="nightRuntime" name="runtime"><option value="any">Any length</option><option value="90">90 min or less</option><option value="120">120 min or less</option><option value="150">150 min or less</option></select></label>
+    <label>Minimum rating<select id="nightRating" name="rating"><option value="any">Any rating</option><option value="6">6+ / 10</option><option value="7">7+ / 10</option><option value="8">8+ / 10</option></select></label>
+    <button type="submit" class="pixel-action">Find films →</button>
+  </form>
+  <p class="night-note">Released films with at least 100 TMDB votes. Streaming availability isn't checked.</p>
+  <div id="nightStatus" class="feed-note" role="status" aria-live="polite">Choose a few filters to find up to six films.</div>
+  <div id="nightGrid" class="movies-grid"></div>
+</section>
 <section class="section" id="personalizedSection" hidden>
   <div class="sec-header"><div class="sec-title">Picked For You</div><div class="sec-line"></div><div class="sec-badge">Based on your picks</div></div>
   <div class="liked-row" id="likedRow"></div><div class="feed-note" id="personalizedStatus" aria-live="polite"></div><div class="seed-groups" id="personalizedGrid"></div>
 </section>
 <section class="section">
-  <div class="sec-header"><div class="sec-title">Popular Now</div><div class="sec-line"></div><div class="sec-badge amber">Popular on TMDB</div></div>
+  <div class="sec-header"><div class="sec-title">Popular Now</div><div class="sec-line"></div><div class="sec-badge amber">Popular on TMDB</div><a class="pixel-action popular-all" href="/browse/popular">View all popular movies →</a></div>
   <div class="feed-note" id="popularStatus" aria-live="polite">Loading movies…</div><div class="movies-grid" id="popularGrid"></div>
 </section>
 <div class="loader" id="loader" role="status"><div class="spinner"></div><p style="color:var(--muted);font-size:0.85rem;">Finding recommendations…</p></div>
 <div class="error-msg" id="errorMsg" role="alert"></div>
 <div id="results" aria-live="polite"></div>
-<footer><span>This product uses the TMDB API but is not endorsed or certified by TMDB.</span></footer>
+</main>
+<main id="browseContent" class="section browse-page" data-kind="{{ browse_kind|default('') }}" data-id="{{ browse_movie_id|default(0) }}" {% if not browse_kind %}hidden{% endif %}>
+  <a href="/" class="pixel-action browse-home">← Home</a>
+  <h1 class="browse-title" id="browseTitle">{% if browse_kind == 'popular' %}Popular movies{% else %}More like…{% endif %}</h1>
+  <div class="feed-note" id="browseStatus" role="status" aria-live="polite">Loading films…</div>
+  <div class="movies-grid browse-grid" id="browseGrid"></div>
+  <div class="browse-more"><button type="button" class="pixel-action" id="browseMore" hidden>Load more movies ↓</button></div>
+</main>
+<footer class="reel-credits"><span class="credits-label">Credits</span><a href="https://www.themoviedb.org" target="_blank" rel="noopener noreferrer"><img src="https://www.themoviedb.org/assets/v4/logos/v2/blue_short-8e7b30f73a4020692ccca9c88bafe5dcb6f8a62a4c6bc55cd9ba82bb2cd95f6c.svg" alt="TMDB" width="76"></a><span>This product uses the TMDB API but is not endorsed or certified by TMDB.</span></footer>
 <dialog id="movieDialog" class="movie-dialog" aria-labelledby="detailLabel">
   <div class="detail-bar"><span id="detailLabel">FILM FILE / REELMIND</span><button type="button" class="detail-close" id="detailClose" aria-label="Close movie details">×</button></div>
   <div id="detailBody" aria-live="polite"></div>
@@ -203,7 +225,7 @@ function card(m){
   const body=element('div','m-card-body');
   body.append(element('div','m-card-title',m.title));
   const foot=element('div','m-card-foot');
-  foot.append(element('span','m-card-year',m.year||'—'),element('span','m-card-rating','⭐ '+(m.rating??0)));
+  foot.append(element('span','m-card-year',m.year||'—'),element('span','m-card-rating',m.rating>0?'⭐ '+m.rating:'Unrated'));
   body.append(foot); node.append(body); return node;
 }
 function renderCards(container,movies){
@@ -241,7 +263,7 @@ async function doSearch(){
       const item=button('search-result-item',undefined,()=>setQuick(m,item));
       const details=element('div');
       details.append(element('div','sri-title',m.title),element('div','sri-year',m.year||'—'));
-      item.append(poster(m,'sri-poster','sri-poster-ph'),details,element('span','sri-rating','⭐ '+(m.rating??0)));return item;
+      item.append(poster(m,'sri-poster','sri-poster-ph'),details,element('span','sri-rating',m.rating>0?'⭐ '+m.rating:'Unrated'));return item;
     }));
   }catch(e){
     if(active!==searchVersion)return;
@@ -273,7 +295,7 @@ function renderResults(data){
   details.style.flex='1';
   details.append(element('span','sel-label','Now viewing'),element('div','sel-title',movie.title));
   const meta=element('div','meta-row');
-  meta.append(element('span','badge rating','⭐ '+(movie.rating??0)+'/10'),element('span','badge',movie.year||'—'));
+  meta.append(element('span','badge rating',movie.rating>0?'⭐ '+movie.rating+'/10':'Unrated'),element('span','badge',movie.year||'—'));
   if(movie.runtime)meta.append(element('span','badge',movie.runtime+' min'));
   if(Array.isArray(movie.genres))movie.genres.forEach(g=>meta.append(element('span','badge genre',g)));
   details.append(meta,element('div','sel-desc',movie.overview||'No overview available.'));
@@ -383,7 +405,7 @@ async function animatePoster(m,origin,active){
 
 function renderDetail(m,stage){
   const meta=element('div','film-facts');
-  const rating=element('span','badge rating',m.rating>0?'★ '+m.rating+'/10':'Not rated');
+  const rating=element('span','badge rating',m.rating>0?'★ '+m.rating+'/10':'Unrated');
   const year=element('span','badge',m.year||'—');
   const runtime=element('span','badge',m.runtime?m.runtime+' min':'Runtime unavailable');
   const genres=element('div','film-genres');
@@ -403,7 +425,7 @@ function renderDetail(m,stage){
   actions.style.setProperty('--action-start',(storyStart+1800)+'ms');
   const trailer=trailerURL(m.trailer);
   if(trailer){const link=element('a','pixel-action detail-trailer','▶ Watch official trailer');link.href=trailer;link.target='_blank';link.rel='noopener noreferrer';actions.append(link);}
-  actions.append(button('pixel-action','Find similar films →',()=>{dialog.close();getRecommendations(m.id);}));
+  actions.append(button('pixel-action','Find similar films →',()=>{dialog.close();window.location.href='/similar/'+m.id;}));
   if(!trailer)storyInner.append(reveal(element('p','feed-note','No official trailer listed.'),storyStart+1200));
   facts.append(story,actions);stage.append(facts);
   const backdrop=imageURL(m.backdrop,'w1280');
@@ -432,7 +454,60 @@ $('detailClose').addEventListener('click',()=>dialog.close());
 dialog.addEventListener('close',()=>{if(dialog.open)return;detailVersion++;detailController?.abort();flightAnimation?.cancel();restoreSource();dialog.classList.remove('detail-settled');});
 dialog.addEventListener('click',e=>{if(e.target===dialog||e.target===detailBody||e.target.classList.contains('film-stage'))dialog.close();});
 
-loadPopular();loadPersonalized();
+
+let nightVersion=0,nightController;
+const nightForm=$('nightForm'),nightGrid=$('nightGrid'),nightStatus=$('nightStatus');
+async function discoverNight(){
+  nightController?.abort();const active=++nightVersion;nightController=new AbortController();
+  const params=new URLSearchParams({genre:$('nightGenre').value,runtime:$('nightRuntime').value,rating:$('nightRating').value});
+  nightGrid.replaceChildren();nightStatus.textContent='Finding tonight’s films…';nightForm.setAttribute('aria-busy','true');
+  try{
+    const movies=await requestJSON('/movie-night?'+params,nightController);
+    if(active!==nightVersion)return;
+    if(!Array.isArray(movies))throw Error('Unexpected film results.');
+    renderCards(nightGrid,movies);
+    nightStatus.textContent=movies.length?movies.length+' films match your choices.':'No films match these filters. Try a longer time budget or lower rating.';
+  }catch(e){
+    if(active!==nightVersion)return;
+    nightStatus.replaceChildren(element('span','',e.name==='AbortError'?'Search timed out. ':e.message+' '),button('pill','Retry',discoverNight));
+  }finally{if(active===nightVersion)nightForm.removeAttribute('aria-busy');}
+}
+nightForm.addEventListener('submit',e=>{e.preventDefault();discoverNight();});
+nightForm.addEventListener('change',()=>{
+  nightController?.abort();nightVersion++;nightForm.removeAttribute('aria-busy');nightGrid.replaceChildren();
+  nightStatus.textContent='Filters changed. Select Find films to refresh.';
+});
+
+
+const browse=$('browseContent'),browseMode=browse.dataset.kind,browseId=Number(browse.dataset.id);
+let browseNext=browseMode==='similar'?{page:1,source:'recommendations'}:{page:1};
+let browseBusy=false,browseSeen=new Set();
+async function loadBrowse(){
+  if(!browseNext||browseBusy)return;
+  browseBusy=true;const more=$('browseMore'),status=$('browseStatus'),grid=$('browseGrid');
+  more.disabled=true;status.textContent='Loading films…';
+  const endpoint=browseMode==='similar'?'/similar-feed/'+browseId:'/browse-feed/popular';
+  try{
+    const data=await requestJSON(endpoint+'?'+new URLSearchParams(browseNext));
+    if(!data||!Array.isArray(data.movies))throw Error('Unexpected film results.');
+    if(browseMode==='similar'&&data.movie?.title){
+      $('browseTitle').textContent='More like '+data.movie.title;
+      document.title='ReelMind — More like '+data.movie.title;
+    }else if(browseMode==='popular')document.title='ReelMind — Popular movies';
+    let added=0;
+    for(const m of data.movies){
+      if(!m||!positiveId(m.id)||typeof m.title!=='string'||browseSeen.has(m.id)||m.id===browseId)continue;
+      browseSeen.add(m.id);grid.append(card(m));added++;
+    }
+    browseNext=data.next&&Number.isInteger(data.next.page)&&data.next.page>0?data.next:null;
+    status.textContent=browseSeen.size?browseSeen.size+' films'+(added===0&&browseNext?' · No new unique movies on this page.':browseNext?'':' · End of results.'):(browseNext?'No movies on this page; try Load more.':'No movies found.');
+  }catch(e){
+    status.replaceChildren(element('span','',e.name==='AbortError'?'Loading timed out. ':e.message+' '),button('pill','Retry',loadBrowse));
+  }finally{browseBusy=false;more.hidden=!browseNext;more.disabled=false;}
+}
+$('browseMore').addEventListener('click',loadBrowse);
+
+if(browseMode)loadBrowse();else {loadPopular();loadPersonalized();}
 </script>
 </body>
 </html>
