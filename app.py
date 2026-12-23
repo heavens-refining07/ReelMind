@@ -2,6 +2,7 @@
 from flask import Flask, render_template, request, jsonify
 import os, json, re, time, urllib.request, urllib.error
 from functools import lru_cache
+from datetime import datetime, timezone
 from urllib.parse import urlencode
 
 app = Flask(__name__)
@@ -170,6 +171,51 @@ def movie_detail(movie_id):
     if not movie:
         return jsonify({'error': 'Movie not found.'}), 404
     return jsonify(movie)
+
+
+@app.get('/movie-night')
+def movie_night():
+    # Only predefined choices reach the upstream Discover endpoint.
+    raw_genre = request.args.get('genre', 'any')
+    raw_runtime = request.args.get('runtime', 'any')
+    raw_rating = request.args.get('rating', 'any')
+    if (raw_genre not in {'any', *(str(g) for g in GENRES)}
+            or raw_runtime not in {'any', '90', '120', '150'}
+            or raw_rating not in {'any', '6', '7', '8'}):
+        return jsonify({'error': 'Choose an available genre, time budget and rating.'}), 400
+    today = datetime.now(timezone.utc).date().isoformat()
+    params = {'language': 'en-US', 'page': 1, 'include_adult': 'false',
+              'include_video': 'false', 'sort_by': 'popularity.desc',
+              'primary_release_date.lte': today, 'vote_count.gte': 100}
+    if raw_genre != 'any':
+        params['with_genres'] = int(raw_genre)
+    if raw_runtime != 'any':
+        params['with_runtime.gte'] = 1
+        params['with_runtime.lte'] = int(raw_runtime)
+    if raw_rating != 'any':
+        params['vote_average.gte'] = int(raw_rating)
+    data = tmdb_get('/discover/movie', **params)
+    raw = (data or {}).get('results') or []
+    if not isinstance(raw, list):
+        raise MovieFeedError()
+    # Discover enforces runtime upstream; additionally enforce the metadata available in its list response.
+    filtered = []
+    for m in raw:
+        if not isinstance(m, dict) or m.get('adult') is True:
+            continue
+        released = m.get('release_date')
+        if not isinstance(released, str) or not re.fullmatch(r'\d{4}-\d{2}-\d{2}', released) or released > today:
+            continue
+        count = m.get('vote_count', 0)
+        score = m.get('vote_average', 0)
+        if type(count) is not int or count < 100:
+            continue
+        if raw_genre != 'any' and (not isinstance(m.get('genre_ids'), list) or int(raw_genre) not in m['genre_ids']):
+            continue
+        if raw_rating != 'any' and (type(score) not in (int,float) or score < int(raw_rating)):
+            continue
+        filtered.append(m)
+    return jsonify(movie_list({'results': filtered}, 6))
 
 if __name__ == '__main__':
     app.run(host='0.0.0.0', port=int(os.environ.get('PORT', 5000)))
