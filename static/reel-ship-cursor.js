@@ -3,7 +3,7 @@
   'use strict';
   const fine=matchMedia('(hover: hover) and (pointer: fine)');
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
-  const LIMIT=14, LIFE=440, INTERVAL=28, DISTANCE=7;
+  const LIMIT=28, LIFE=620, INTERVAL=20, DISTANCE=5;
   const layer=document.createElement('div');layer.className='cursor-smoke-layer';layer.setAttribute('aria-hidden','true');
   const pool=Array.from({length:LIMIT},()=>{
     const node=document.createElement('span');node.className='cursor-smoke-puff';node.hidden=true;layer.append(node);
@@ -19,12 +19,12 @@
     if(layer.parentNode!==host)host.append(layer);
     const slot=pool[next];next=(next+1)%LIMIT;
     slot.animation?.cancel();slot.node.hidden=false;
-    slot.node.style.left=(Math.round(x)+16)+'px';slot.node.style.top=(Math.round(y)+16)+'px';
-    const driftX=Math.max(-6,Math.min(6,-dx*.24)),driftY=Math.max(-6,Math.min(6,-dy*.24));
+    slot.node.style.left=(Math.round(x)+25)+'px';slot.node.style.top=(Math.round(y)+25)+'px';
+    const driftX=Math.max(-12,Math.min(12,-dx*.24)),driftY=Math.max(-12,Math.min(12,-dy*.24));
     const animation=slot.node.animate([
-      {transform:'translate(0,0) scale(.72)',opacity:.68},
-      {transform:'translate('+driftX+'px,'+driftY+'px) scale(1.12)',opacity:.37,offset:.45},
-      {transform:'translate('+(driftX+3)+'px,'+(driftY+3)+'px) scale(1.55)',opacity:0}
+      {transform:'translate(0,0) scale(.76)',opacity:.90},
+      {transform:'translate('+driftX+'px,'+driftY+'px) scale(1.35)',opacity:.60,offset:.45},
+      {transform:'translate('+(driftX+7)+'px,'+(driftY+7)+'px) scale(1.85)',opacity:0}
     ],{duration:LIFE,easing:'ease-out',fill:'both'});
     slot.animation=animation;
     animation.onfinish=()=>{if(slot.animation===animation){slot.node.hidden=true;slot.animation=null;animation.cancel();}};
