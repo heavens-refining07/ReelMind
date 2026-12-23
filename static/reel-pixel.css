@@ -52,3 +52,45 @@ button:focus-visible,a:focus-visible{outline:3px solid #6f3bb5;outline-offset:4p
 @media(prefers-reduced-motion:reduce){.movie-dialog[open],.detail-reveal{animation:none!important}}
 
 .picked-names{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;justify-content:center}.picked-names:empty{display:none}.picked-names .genre-btn{background:var(--mint);font-size:.72rem;max-width:100%;overflow-wrap:anywhere}.movie-card .m-title{font-size:.85rem}.movie-card .m-year{color:#eee8ff}.detail-poster:not(img){display:grid;place-items:center;font-size:2rem}footer::before{content:'';display:block;margin:-54px auto 18px;width:min(400px,85vw);height:24px;background:linear-gradient(90deg,#253455 0 8%,transparent 8% 11%,#253455 11% 22%,transparent 22% 27%,#253455 27% 42%,transparent 42% 48%,#253455 48% 62%,transparent 62% 66%,#253455 66% 83%,transparent 83% 88%,#253455 88%);clip-path:polygon(0 100%,0 42%,8% 42%,8% 70%,11% 70%,11% 0,22% 0,22% 60%,27% 60%,27% 28%,42% 28%,42% 75%,48% 75%,48% 12%,62% 12%,62% 55%,66% 55%,66% 35%,83% 35%,83% 72%,88% 72%,88% 0,100% 0,100% 100%);opacity:.55}footer{margin-top:65px}
+
+/* Film-file transition: the actual clicked poster flips into the center first. */
+.movie-dialog{width:100%;max-width:100%;height:100%;max-height:100dvh;inset:0;margin:0;border:0;background:transparent;box-shadow:none;overflow:auto;overscroll-behavior:contain;scrollbar-gutter:stable}
+.movie-dialog[open]{animation:none}
+.movie-dialog::backdrop{background:#212a5077;backdrop-filter:none}
+.movie-dialog.detail-settled::backdrop{background:#212a50c8;backdrop-filter:blur(4px);transition:background .4s,backdrop-filter .4s}
+.movie-dialog .detail-bar{position:fixed;top:16px;right:20px;left:auto;border:2px solid var(--ink);box-shadow:3px 3px var(--ink);background:var(--lav);padding:6px 8px;z-index:100;gap:12px}
+#detailBody{min-height:100%;padding-bottom:28px}
+.film-stage{--film-w:clamp(130px,19vw,178px);--film-h:calc(var(--film-w)*1.5);--top:calc((100dvh - var(--film-h))/2);padding-top:var(--top);padding-bottom:22px;position:relative;display:flex;flex-direction:column;align-items:center;min-height:100dvh;transition:padding-top .6s cubic-bezier(.22,.7,.25,1);isolation:isolate}
+.film-stage.film-revealing{padding-top:clamp(24px,5dvh,56px)}
+.film-anchor{position:relative;width:var(--film-w);height:var(--film-h);flex-shrink:0;perspective:1000px;z-index:5}
+.film-flip-card{width:100%;height:100%;position:relative;transform-style:preserve-3d;will-change:transform;transform-origin:center}
+.flip-face{position:absolute;inset:0;border:3px solid var(--ink);box-shadow:4px 4px 0 var(--ink);backface-visibility:hidden;overflow:hidden;background:#efdcfa}
+.flip-front img,.flip-placeholder{display:block;width:100%;height:100%;object-fit:cover}
+.flip-placeholder{display:grid;place-items:center;font-size:2rem}
+.flip-back{transform:rotateY(180deg);display:flex;align-items:center;justify-content:center;flex-direction:column;gap:14px;background:repeating-linear-gradient(45deg,#d5c5ff 0 12px,#efd5f7 12px 24px);color:var(--ink);text-align:center}
+.flip-mark{font-size:3rem;color:#a24776}.flip-logo,.flip-caption{font-family:var(--pixel);font-size:.6rem;line-height:1.5}
+.flight-source{visibility:hidden!important}
+.film-backdrop{position:fixed;inset:0;width:100%;height:100%;object-fit:cover;opacity:.14;z-index:-1;pointer-events:none;animation:backdrop-in .6s ease both}
+@keyframes backdrop-in{from{opacity:0}to{opacity:.14}}
+.film-facts-panel{width:min(660px,calc(100% - 28px));margin:14px auto 0;padding:15px 20px 0;color:var(--ink);background:#fff0f2;border:3px solid var(--ink);box-shadow:5px 5px var(--ink);z-index:3;text-align:center;animation:panel-arrival .5s ease both}
+@keyframes panel-arrival{from{opacity:0;transform:translateY(-22px)}to{opacity:1;transform:none}}
+.film-facts-panel .detail-title{margin:0 0 12px}.film-facts,.film-genres{display:flex;flex-wrap:wrap;justify-content:center;gap:7px}.film-genres{flex-basis:100%}
+.film-facts-panel .badge{font-size:.83rem}
+.film-story-panel{display:grid;grid-template-rows:0fr;opacity:0;margin:16px -20px 0;background:#fff7e9;border-top:3px solid var(--ink);transform-origin:top;animation:story-unfold 950ms cubic-bezier(.24,.71,.25,1) 500ms forwards}
+@keyframes story-unfold{0%{grid-template-rows:0fr;opacity:0;transform:translateY(-22px)}15%{opacity:1}100%{grid-template-rows:1fr;opacity:1;transform:translateY(0)}}
+.film-story-inner{overflow:hidden;min-height:0;text-align:left;padding:0 20px 16px}
+.film-story-inner .detail-heading{margin-top:16px}.film-story-inner .detail-synopsis{margin-top:8px}
+.film-story-inner .detail-actions{margin-top:16px}
+.film-status{color:var(--ink);background:#fff0f2;border:2px solid var(--ink);box-shadow:3px 3px var(--ink);margin:15px auto;padding:12px 18px;max-width:calc(100% - 32px);font-size:.95rem}
+@media(max-width:600px){.movie-dialog .detail-bar{top:8px;right:8px;font-size:.55rem}.film-stage{--film-w:clamp(112px,32vw,150px)}.film-stage.film-revealing{padding-top:64px}.film-facts-panel{padding:12px 14px 0;text-align:center}.film-story-panel{margin-left:-14px;margin-right:-14px}.film-story-inner{padding:0 14px 14px}.film-story-inner .detail-actions .pixel-action{width:100%}}
+@media(prefers-reduced-motion:reduce){.film-stage{transition:none}.film-story-panel{animation:none!important;grid-template-rows:1fr;opacity:1;transform:none}.film-facts-panel,.film-backdrop{animation:none!important}}
+
+/* Each fact enters independently, and action capsules emerge separately. */
+.film-stage .detail-reveal{animation-name:film-slide-in;animation-duration:.38s;animation-timing-function:cubic-bezier(.2,.75,.25,1)}
+@keyframes film-slide-in{from{opacity:0;transform:translateY(-20px)}to{opacity:1;transform:translateY(0)}}
+.film-action-pop{gap:8px;overflow:visible}
+.film-action-pop .pixel-action{border-radius:999px;min-height:44px;padding:10px 18px;animation:film-action-rise .42s cubic-bezier(.2,.8,.3,1.22) 1450ms both;transform-origin:center top}
+.film-action-pop .pixel-action:nth-child(2){animation-delay:1630ms}
+@keyframes film-action-rise{0%{opacity:0;transform:translateY(-16px) scale(.76)}100%{opacity:1;transform:none}}
+@media(max-width:600px){.film-action-pop .pixel-action{width:auto;flex:1 1 130px}}
+@media(prefers-reduced-motion:reduce){.film-action-pop .pixel-action,.film-stage .detail-reveal{animation:none!important}}
