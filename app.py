@@ -3,6 +3,7 @@ from flask import Flask, render_template, request, jsonify
 import os, json, re, time, urllib.request, urllib.error
 from functools import lru_cache
 from datetime import datetime, timezone
+from concurrent.futures import ThreadPoolExecutor
 from urllib.parse import urlencode
 
 app = Flask(__name__)
@@ -215,7 +216,53 @@ def movie_night():
         if raw_rating != 'any' and (type(score) not in (int,float) or score < int(raw_rating)):
             continue
         filtered.append(m)
-    return jsonify(movie_list({'results': filtered}, 6))
+    if raw_runtime == 'any':
+        return jsonify(movie_list({'results': filtered}, 6))
+
+    # Discover can occasionally include films whose actual details disagree with
+    # the runtime filter. Do not show unverified or over-budget films.
+    candidates = movie_list({'results': filtered}, 12)
+    maximum = int(raw_runtime)
+    def check_runtime(candidate):
+        try:
+            details = tmdb_get(f'/movie/{candidate["id"]}', language='en-US')
+        except MovieFeedError:
+            return None, True
+        actual = format_movie(details)
+        if not actual or actual['id'] != candidate['id']:
+            return None, False
+        runtime = details.get('runtime')
+        if type(runtime) is not int or not 0 < runtime <= maximum:
+            return None, False
+        released = details.get('release_date')
+        if not isinstance(released, str) or not re.fullmatch(r'\d{4}-\d{2}-\d{2}', released) or released > today:
+            return None, False
+        if raw_genre != 'any':
+            genres = details.get('genres')
+            if not isinstance(genres, list) or not any(isinstance(g, dict) and g.get('id') == int(raw_genre) for g in genres):
+                return None, False
+        if raw_rating != 'any':
+            score = details.get('vote_average')
+            if type(score) not in (int, float) or score < int(raw_rating):
+                return None, False
+        if details.get('adult') is True:
+            return None, False
+        actual['runtime'] = runtime
+        return actual, False
+    # Limit the fanout to 12 cached lookups, at most six concurrent; no extra calls
+    # are needed when the visitor selects Any length.
+    matches = []
+    failed = 0
+    if candidates:
+        with ThreadPoolExecutor(max_workers=6) as pool:
+            for movie, error in pool.map(check_runtime, candidates):
+                if error:
+                    failed += 1
+                if movie and len(matches) < 6:
+                    matches.append(movie)
+    if failed and not matches:
+        raise MovieFeedError()
+    return jsonify(matches)
 
 
 def browse_page_number():
