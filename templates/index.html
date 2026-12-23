@@ -198,7 +198,7 @@ function msg(container,text){container.replaceChildren(element('div','feed-note'
 function error(text){$('errorMsg').textContent=text;$('errorMsg').classList.add('show');}
 function clearError(){$('errorMsg').classList.remove('show');$('errorMsg').textContent='';}
 function card(m){
-  const node=button('m-card',undefined,()=>openDetail(m.id));
+  const node=button('m-card',undefined,()=>openDetail(m.id,m,node));
   node.setAttribute('aria-label','View movie details for '+m.title);
   node.append(poster(m,'','m-card-ph'));
   const body=element('div','m-card-body');
@@ -210,8 +210,8 @@ function card(m){
 function renderCards(container,movies){
   container.replaceChildren(...movies.filter(m=>m&&positiveId(m.id)&&typeof m.title==='string').map(card));
 }
-function setQuick(movie){
-  $('searchInput').value=movie.title; openDetail(movie.id);
+function setQuick(movie,origin){
+  $('searchInput').value=movie.title; openDetail(movie.id,movie,origin);
 }
 async function loadPopular(){
   const status=$('popularStatus');
@@ -220,7 +220,7 @@ async function loadPopular(){
     if(!Array.isArray(movies))throw Error('Could not load popular movies.');
     status.textContent=movies.length?'':'No movies are available right now.';
     renderCards($('popularGrid'),movies);
-    $('quickRow').replaceChildren(...movies.slice(0,6).map(m=>button('pill',m.title,()=>setQuick(m))));
+    $('quickRow').replaceChildren(...movies.slice(0,6).map(m=>{const b=button('pill',m.title,()=>setQuick(m,[...$('popularGrid').children].find(c=>c.getAttribute('aria-label')==='View movie details for '+m.title)||b));return b;}));
   }catch(e){
     status.replaceChildren(element('span','','Popular movies could not load. '),button('pill','Retry',loadPopular));
   }
@@ -240,7 +240,7 @@ async function doSearch(){
     if(active!==searchVersion)return;
     if(!Array.isArray(movies)||!movies.length){msg(box,'No movies found. Try a different title.');return;}
     box.replaceChildren(...movies.map(m=>{
-      const item=button('search-result-item',undefined,()=>setQuick(m));
+      const item=button('search-result-item',undefined,()=>setQuick(m,item));
       const details=element('div');
       details.append(element('div','sri-title',m.title),element('div','sri-year',m.year||'—'));
       item.append(poster(m,'sri-poster','sri-poster-ph'),details,element('span','sri-rating','⭐ '+(m.rating??0)));return item;
@@ -313,8 +313,10 @@ async function loadPersonalized(){
 }
 $('clearPicks').addEventListener('click',()=>{try{sessionStorage.removeItem(STORE);}catch{}loadPersonalized();});
 
-let detailVersion=0,detailController;
+
+let detailVersion=0,detailController,flightAnimation,flightSource;
 const dialog=$('movieDialog'),detailBody=$('detailBody');
+const reducedMotion=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
 function imageURL(url,size){
   try{const u=new URL(url);return u.origin==='https://image.tmdb.org'&&new RegExp('^/t/p/'+size+'/[A-Za-z0-9_.-]+$').test(u.pathname)&&!u.search&&!u.hash?u.href:null;}catch{return null;}
 }
@@ -322,37 +324,82 @@ function trailerURL(url){
   try{const u=new URL(url);return u.origin==='https://www.youtube.com'&&u.pathname==='/watch'&&/^[-_A-Za-z0-9]{11}$/.test(u.searchParams.get('v')||'')&&u.searchParams.size===1?u.href:null;}catch{return null;}
 }
 function reveal(node,delay){node.classList.add('detail-reveal');node.style.setProperty('--delay',delay+'ms');return node;}
-function renderDetail(m){
-  const feature=element('div','detail-feature');
-  const backdrop=imageURL(m.backdrop,'w1280');
-  if(backdrop){const img=element('img');img.src=backdrop;img.alt='';img.addEventListener('error',()=>img.remove(),{once:true});feature.append(img);}
-  const content=element('div','detail-content'),art=poster(m,'detail-poster','detail-poster'),info=element('div','detail-info');
-  const meta=element('div','detail-meta');
-  meta.append(element('span','badge rating','★ '+(m.rating??'—')+'/10'),element('span','badge',m.year||'—'));
-  if(m.runtime)meta.append(element('span','badge',m.runtime+' min'));
-  if(Array.isArray(m.genres))m.genres.forEach(g=>meta.append(element('span','badge genre',g)));
-  info.append(reveal(element('h2','detail-title',m.title),40),reveal(meta,120),reveal(element('h3','detail-heading','THE STORY'),190),reveal(element('p','detail-synopsis',m.overview||'No synopsis available for this film.'),240));
-  const actions=element('div','detail-actions');
+function restoreSource(){flightSource?.classList.remove('flight-source');flightSource=null;}
+function createFilmCard(m,origin){
+  const outer=element('div','film-flip-card'),front=element('div','flip-face flip-front'),back=element('div','flip-face flip-back');
+  const source=origin?.querySelector('img');
+  let art;
+  if(source?.complete&&source.naturalWidth&&safePoster(source.src)){
+    art=source.cloneNode(false);art.removeAttribute('class');art.removeAttribute('loading');art.alt=m.title||'';
+  }else art=poster(m,'','flip-placeholder');
+  front.append(art);back.append(element('span','flip-mark','✦'),element('span','flip-logo','REELMIND'),element('span','flip-caption','FILM FILE'));
+  outer.append(front,back);return outer;
+}
+async function animatePoster(m,origin,active){
+  const source=origin?.querySelector('img')||origin?.querySelector('.sri-poster-ph,.m-card-ph')||origin;
+  const bounds=source?.getBoundingClientRect();
+  const card=createFilmCard(m,origin),stage=element('div','film-stage'),anchor=element('div','film-anchor');
+  stage.append(anchor);detailBody.replaceChildren(stage);anchor.append(card);dialog.classList.remove('detail-settled');
+  if(!dialog.open)dialog.showModal();
+  dialog.scrollTop=0;
+  if(reducedMotion()||!bounds||!bounds.width||!bounds.height)return {card,stage};
+  const target=anchor.getBoundingClientRect(),dx=bounds.left+bounds.width/2-(target.left+target.width/2),dy=bounds.top+bounds.height/2-(target.top+target.height/2);
+  const sx=bounds.width/target.width,sy=bounds.height/target.height;
+  flightSource=source;source.classList.add('flight-source');
+  flightAnimation=card.animate([
+    {transform:'translate('+dx+'px,'+dy+'px) scale('+sx+','+sy+') rotateY(0deg)',offset:0},
+    {transform:'translate('+dx*.64+'px,'+dy*.64+'px) scale(1.05) rotateY(360deg)',offset:.33},
+    {transform:'translate('+dx*.23+'px,'+dy*.23+'px) scale(1.08) rotateY(720deg)',offset:.67},
+    {transform:'translate(0,0) scale(1) rotateY(1080deg)',offset:1}
+  ],{duration:1080,easing:'linear',fill:'both'});
+  try{await flightAnimation.finished;}catch{}
+  if(active===detailVersion&&dialog.open){restoreSource();flightAnimation?.cancel();flightAnimation=null;}
+  return {card,stage};
+}
+function renderDetail(m,stage){
+  const meta=element('div','film-facts');
+  const rating=element('span','badge rating',m.rating>0?'★ '+m.rating+'/10':'Not rated');
+  const year=element('span','badge',m.year||'—');
+  const runtime=element('span','badge',m.runtime?m.runtime+' min':'Runtime unavailable');
+  const genres=element('div','film-genres');
+  if(Array.isArray(m.genres)&&m.genres.length)m.genres.forEach(g=>genres.append(element('span','badge genre',g)));
+  else genres.append(element('span','badge','Genre unavailable'));
+  const facts=element('section','film-facts-panel');
+  meta.append(reveal(rating,140),reveal(runtime,220),reveal(year,280),reveal(genres,340));
+  facts.append(reveal(element('h2','detail-title',m.title),40),meta);
+  const story=element('section','film-story-panel');
+  const storyInner=element('div','film-story-inner'),actions=element('div','detail-actions');
   const trailer=trailerURL(m.trailer);
   if(trailer){const link=element('a','pixel-action detail-trailer','▶ Watch official trailer');link.href=trailer;link.target='_blank';link.rel='noopener noreferrer';actions.append(link);}
   actions.append(button('pixel-action','Find similar films →',()=>{dialog.close();getRecommendations(m.id);}));
-  info.append(reveal(actions,300));
-  if(!trailer)info.append(reveal(element('p','feed-note','No official trailer listed.'),320));
-  content.append(art,info);detailBody.replaceChildren(feature,content);dialog.scrollTop=0;
+  storyInner.append(reveal(element('h3','detail-heading','THE STORY'),740),reveal(element('p','detail-synopsis',m.overview||'No synopsis available for this film.'),1000),actions);
+  if(!trailer)storyInner.append(reveal(element('p','feed-note','No official trailer listed.'),1320));
+  story.append(storyInner);facts.append(story);stage.append(facts);
+  const backdrop=imageURL(m.backdrop,'w1280');
+  if(backdrop){const img=element('img','film-backdrop');img.src=backdrop;img.alt='';img.addEventListener('error',()=>img.remove(),{once:true});stage.prepend(img);}
+  dialog.classList.add('detail-settled');stage.classList.add('film-revealing');
 }
-async function openDetail(id){
+async function openDetail(id,movie,origin){
   if(!positiveId(id))return;
-  detailController?.abort();detailController=new AbortController();const active=++detailVersion;
-  detailBody.replaceChildren(element('p','detail-status','Loading film details…'));
-  if(!dialog.open)dialog.showModal();
-  try{const m=await requestJSON('/movie/'+id,detailController);if(active!==detailVersion||!dialog.open)return;
-    if(!m||m.id!==id||typeof m.title!=='string')throw Error('Unexpected movie details.');
-    renderDetail(m);
-  }catch(e){if(active===detailVersion&&dialog.open){const block=element('div','detail-status',e.name==='AbortError'?'Film details timed out.':e.message);block.append(element('br'),button('pixel-action','Retry',()=>openDetail(id)));detailBody.replaceChildren(block);}}
+  detailController?.abort();flightAnimation?.cancel();restoreSource();
+  detailController=new AbortController();const active=++detailVersion;
+  const dataPromise=requestJSON('/movie/'+id,detailController).then(m=>({m}),e=>({e}));
+  const {stage}=await animatePoster(movie||{id,title:'Film'},origin,active);
+  if(active!==detailVersion||!dialog.open)return;
+  dialog.classList.add('detail-settled');
+  const loading=element('p','film-status','Loading film details…');loading.setAttribute('role','status');stage.append(loading);
+  const {m,e}=await dataPromise;
+  if(active!==detailVersion||!dialog.open)return;
+  loading.remove();
+  if(e||!m||m.id!==id||typeof m.title!=='string'){
+    const message=e?.name==='AbortError'?'Film details timed out.':e?.message||'Unexpected movie details.';
+    const block=element('div','film-status',message);block.append(element('br'),button('pixel-action','Retry',()=>openDetail(id,movie,origin)));stage.append(block);return;
+  }
+  renderDetail(m,stage);
 }
 $('detailClose').addEventListener('click',()=>dialog.close());
-dialog.addEventListener('close',()=>{detailVersion++;detailController?.abort();});
-dialog.addEventListener('click',e=>{if(e.target===dialog){const r=dialog.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)dialog.close();}});
+dialog.addEventListener('close',()=>{if(dialog.open)return;detailVersion++;detailController?.abort();flightAnimation?.cancel();restoreSource();dialog.classList.remove('detail-settled');});
+dialog.addEventListener('click',e=>{if(e.target===dialog||e.target===detailBody||e.target.classList.contains('film-stage'))dialog.close();});
 
 loadPopular();loadPersonalized();
 </script>
