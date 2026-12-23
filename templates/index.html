@@ -291,12 +291,16 @@ async function loadPersonalized(){
   const settled=await Promise.allSettled(picks.map(m=>requestJSON('/recommend/'+m.id)));
   if(active!==personalVersion)return;
   const seen=new Set(picks.map(m=>m.id)),movies=[];
-  for(const result of settled){
-    if(result.status==='fulfilled'&&Array.isArray(result.value.recommendations)){
-      for(const m of result.value.recommendations){if(positiveId(m.id)&&!seen.has(m.id)){seen.add(m.id);movies.push(m);}}
+  const lists=settled.filter(r=>r.status==='fulfilled'&&Array.isArray(r.value.recommendations)).map(r=>r.value.recommendations);
+  // Interleave each preference's ranked list so all three can contribute.
+  for(let i=0;i<6&&movies.length<12;i++){
+    for(const list of lists){
+      const m=list[i];
+      if(m&&positiveId(m.id)&&!seen.has(m.id)){seen.add(m.id);movies.push(m);}
+      if(movies.length===12)break;
     }
   }
-  renderCards(grid,movies.slice(0,12));
+  renderCards(grid,movies);
   if(settled.some(x=>x.status==='rejected')){
     status.replaceChildren(element('span','','Some picks could not load. '),button('pill','Retry',loadPersonalized));
   }else status.textContent=movies.length?'':'No related movies found for these picks.';
