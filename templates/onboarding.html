@@ -65,151 +65,106 @@
 
   .mb-bar{height:80px;}
   @media(max-width:600px){.bottom-bar{padding:12px 16px;}.movies-grid{grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:10px;}}
+
+  .movie-card{background:#1a1a2e;text-align:left;width:100%;padding:0;font:inherit;color:inherit}
+  .movie-card .poster-ph{width:100%;height:100%;display:grid;place-items:center;color:#a5a4b6;font-size:2rem}
+  button:focus-visible{outline:2px solid var(--amber);outline-offset:2px}
+  .status-msg{max-width:600px;margin:15px auto;text-align:center;padding:0 16px;color:#a5a4b6;font-size:.9rem;line-height:1.5}
+  .hero-sub,.selected-count,.nav-step,.progress-label{color:#a5a4b6}
+  .btn-continue:disabled{opacity:.4;cursor:not-allowed;pointer-events:none}
+  @media(max-width:600px){nav{padding:0 16px}.nav-step{font-size:.72rem}.bottom-bar{gap:8px}.selected-count{font-size:.75rem}.btn-continue,.btn-skip{padding:12px 14px;font-size:.8rem}.mb-bar{height:100px}}
+  @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;scroll-behavior:auto!important;transition:none!important}}
 </style>
 </head>
 <body>
-
-<nav>
-  <div class="nav-brand">ReelMind</div>
-  <div class="nav-step">Step 1 of 1 — Tell us your taste</div>
-</nav>
-
+<nav><div class="nav-brand">ReelMind</div><div class="nav-step">Optional guest picks</div></nav>
 <div class="hero">
   <div class="hero-eyebrow">✦ Personalise Your Experience</div>
-  <h1 class="hero-title">Pick Movies <span>You've Seen</span></h1>
-  <p class="hero-sub">Select at least 3 movies you've watched. We'll use this to curate your home screen!</p>
-  <div class="progress-wrap">
-    <div class="progress-label"><span id="progressText">0 selected</span><span>Select at least 3</span></div>
-    <div class="progress-bar"><div class="progress-fill" id="progressFill"></div></div>
-  </div>
+  <h1 class="hero-title">Pick Movies <span>You Like</span></h1>
+  <p class="hero-sub">Select three favourites to tailor this demo. No account is needed; selections stay in this tab only.</p>
+  <div class="progress-wrap"><div class="progress-label"><span id="progressText">0 selected</span><span>Select 3 · <button type="button" class="genre-btn" id="clearSelection">Clear</button></span></div><div class="progress-bar"><div class="progress-fill" id="progressFill"></div></div></div>
 </div>
-
-<!-- Genre filter -->
 <div class="genre-filter" id="genreFilter">
-  <button class="genre-btn active" onclick="filterGenre(28, this)">Action</button>
-  <button class="genre-btn" onclick="filterGenre(35, this)">Comedy</button>
-  <button class="genre-btn" onclick="filterGenre(18, this)">Drama</button>
-  <button class="genre-btn" onclick="filterGenre(27, this)">Horror</button>
-  <button class="genre-btn" onclick="filterGenre(10749, this)">Romance</button>
-  <button class="genre-btn" onclick="filterGenre(878, this)">Sci-Fi</button>
-  <button class="genre-btn" onclick="filterGenre(53, this)">Thriller</button>
-  <button class="genre-btn" onclick="filterGenre(16, this)">Animation</button>
-  <button class="genre-btn" onclick="filterGenre(12, this)">Adventure</button>
+  <button class="genre-btn active" data-genre="28" aria-pressed="true">Action</button>
+  <button class="genre-btn" data-genre="35" aria-pressed="false">Comedy</button>
+  <button class="genre-btn" data-genre="18" aria-pressed="false">Drama</button>
+  <button class="genre-btn" data-genre="27" aria-pressed="false">Horror</button>
+  <button class="genre-btn" data-genre="10749" aria-pressed="false">Romance</button>
+  <button class="genre-btn" data-genre="878" aria-pressed="false">Sci-Fi</button>
+  <button class="genre-btn" data-genre="53" aria-pressed="false">Thriller</button>
+  <button class="genre-btn" data-genre="16" aria-pressed="false">Animation</button>
+  <button class="genre-btn" data-genre="12" aria-pressed="false">Adventure</button>
 </div>
-
-<div class="loader-wrap" id="loaderWrap">
-  <div class="spinner"></div>
-  <p style="color:var(--muted);font-size:0.85rem;">Loading movies…</p>
-</div>
-
+<div class="loader-wrap" id="loaderWrap" role="status"><div class="spinner"></div><p>Loading movies…</p></div>
+<div class="status-msg" id="statusMsg" role="status"></div>
 <div class="movies-grid" id="moviesGrid"></div>
 <div class="mb-bar"></div>
-
-<div class="bottom-bar">
-  <div class="selected-count"><strong id="countNum">0</strong> movies selected</div>
-  <div style="display:flex;gap:10px;">
-    <button class="btn-skip" onclick="skipOnboarding()">Skip for now</button>
-    <button class="btn-continue" id="continueBtn" onclick="savePreferences()">Continue →</button>
-  </div>
-</div>
-
+<div class="bottom-bar"><div class="selected-count"><strong id="countNum">0</strong> / 3 selected</div><div style="display:flex;gap:10px;"><button class="btn-skip" id="skipBtn">Skip for now</button><button class="btn-continue" id="continueBtn" disabled>Continue →</button></div></div>
 <script>
-  let selectedMovies = [];
-  let currentGenre = 28;
-  let allMoviesByGenre = {};
-
-  async function loadMovies(genreId) {
-    document.getElementById('loaderWrap').classList.add('show');
-    document.getElementById('moviesGrid').innerHTML = '';
-
-    if (allMoviesByGenre[genreId]) {
-      renderMovies(allMoviesByGenre[genreId]);
-      document.getElementById('loaderWrap').classList.remove('show');
-      return;
-    }
-
-    try {
-      const r = await fetch(`/onboarding-movies?genre=${genreId}`);
-      const movies = await r.json();
-      allMoviesByGenre[genreId] = movies;
-      renderMovies(movies);
-    } catch(e) {
-      document.getElementById('moviesGrid').innerHTML = '<p style="color:var(--muted);text-align:center;grid-column:1/-1;padding:40px">Failed to load movies.</p>';
-    }
-    document.getElementById('loaderWrap').classList.remove('show');
-  }
-
-  function renderMovies(movies) {
-    const grid = document.getElementById('moviesGrid');
-    grid.innerHTML = '';
-    movies.forEach(m => {
-      if (!m.poster) return;
-      const card = document.createElement('div');
-      card.className = 'movie-card' + (selectedMovies.find(s => s.id === m.id) ? ' selected' : '');
-      card.dataset.id = m.id;
-      card.innerHTML = `
-        <img src="${m.poster}" alt="${m.title}" loading="lazy" onerror="this.closest('.movie-card').remove()">
-        <div class="overlay">
-          <div class="m-title">${m.title}</div>
-          <div class="m-year">${m.year}</div>
-        </div>
-        <div class="check">✓</div>
-      `;
-      card.onclick = () => toggleMovie(card, m);
-      grid.appendChild(card);
+'use strict';
+const STORE='reelmind_guest_picks_v1';
+const $=id=>document.getElementById(id);
+const goodId=id=>Number.isSafeInteger(id)&&id>0&&id<=2147483647;
+let selectedMovies=[],currentGenre=28,version=0,controller;
+const allMoviesByGenre=new Map();
+function el(tag,cls,text){const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=String(text);return n;}
+function safePoster(url){try{const u=new URL(url);return u.origin==='https://image.tmdb.org'&&/^\/t\/p\/w300\/[A-Za-z0-9_.-]+$/.test(u.pathname)&&!u.search&&!u.hash?u.href:null;}catch{return null;}}
+try{
+  const past=JSON.parse(sessionStorage.getItem(STORE)||'[]');
+  if(Array.isArray(past)){const seen=new Set();selectedMovies=past.filter(x=>x&&goodId(x.id)&&typeof x.title==='string'&&!seen.has(x.id)&&(seen.add(x.id),true)).slice(0,3);}
+}catch{}
+function updateCounter(){
+  const count=selectedMovies.length;
+  $('countNum').textContent=count;$('progressText').textContent=count+' selected';
+  $('progressFill').style.width=count/3*100+'%';$('continueBtn').disabled=count!==3;$('continueBtn').classList.toggle('active',count===3);
+}
+function renderMovies(movies){
+  const cards=movies.filter(m=>m&&goodId(m.id)&&typeof m.title==='string').map(m=>{
+    const selected=selectedMovies.some(x=>x.id===m.id),node=el('button','movie-card'+(selected?' selected':''));
+    node.type='button';node.setAttribute('aria-pressed',String(selected));node.setAttribute('aria-label',m.title+' '+m.year);
+    const url=safePoster(m.poster);
+    if(url){const img=el('img');img.src=url;img.alt='';img.loading='lazy';img.addEventListener('error',()=>img.replaceWith(el('div','poster-ph','🎬')),{once:true});node.append(img);}
+    else node.append(el('div','poster-ph','🎬'));
+    const overlay=el('div','overlay');overlay.append(el('div','m-title',m.title),el('div','m-year',m.year||'—'));
+    node.append(overlay,el('div','check','✓'));
+    node.addEventListener('click',()=>{
+      const idx=selectedMovies.findIndex(x=>x.id===m.id);
+      if(idx<0&&selectedMovies.length===3){$('statusMsg').textContent='Three picks selected. Remove one first to choose another.';return;}
+      if(idx>=0)selectedMovies.splice(idx,1);else selectedMovies.push({id:m.id,title:m.title,year:m.year,poster:url});
+      const active=idx<0;node.classList.toggle('selected',active);node.setAttribute('aria-pressed',String(active));
+      $('statusMsg').textContent='';updateCounter();
     });
-  }
-
-  function toggleMovie(card, movie) {
-    const idx = selectedMovies.findIndex(m => m.id === movie.id);
-    if (idx === -1) {
-      selectedMovies.push(movie);
-      card.classList.add('selected');
-    } else {
-      selectedMovies.splice(idx, 1);
-      card.classList.remove('selected');
-    }
-    updateCounter();
-  }
-
-  function updateCounter() {
-    const count = selectedMovies.length;
-    document.getElementById('countNum').textContent = count;
-    document.getElementById('progressText').textContent = `${count} selected`;
-    const pct = Math.min((count / 3) * 100, 100);
-    document.getElementById('progressFill').style.width = pct + '%';
-    const btn = document.getElementById('continueBtn');
-    if (count >= 3) btn.classList.add('active');
-    else btn.classList.remove('active');
-  }
-
-  function filterGenre(genreId, btn) {
-    currentGenre = genreId;
-    document.querySelectorAll('.genre-btn').forEach(b => b.classList.remove('active'));
-    btn.classList.add('active');
-    loadMovies(genreId);
-  }
-
-  async function savePreferences() {
-    if (selectedMovies.length < 3) return;
-    const r = await fetch('/save-preferences', {
-      method: 'POST',
-      headers: {'Content-Type': 'application/json'},
-      body: JSON.stringify({movies: selectedMovies})
-    });
-    if (r.ok) window.location = '/';
-  }
-
-  function skipOnboarding() {
-    fetch('/save-preferences', {
-      method: 'POST',
-      headers: {'Content-Type': 'application/json'},
-      body: JSON.stringify({movies: []})
-    }).then(() => window.location = '/');
-  }
-
-  // Load initial genre
-  loadMovies(28);
+    return node;
+  });
+  $('moviesGrid').replaceChildren(...cards);
+  if(!cards.length)$('statusMsg').textContent='No movies found for this genre. Try a different genre.';
+}
+async function loadMovies(genre){
+  const active=++version;controller?.abort();controller=new AbortController();const current=controller;$('statusMsg').textContent='';$('moviesGrid').replaceChildren();
+  if(allMoviesByGenre.has(genre)){$('loaderWrap').classList.remove('show');renderMovies(allMoviesByGenre.get(genre));return;}
+  $('loaderWrap').classList.add('show');const timer=setTimeout(()=>current.abort(),35000);
+  try{
+    const r=await fetch('/onboarding-movies?genre='+genre,{signal:current.signal});const movies=await r.json();
+    if(!r.ok||!Array.isArray(movies))throw Error(movies?.error||'Could not load movies.');
+    if(active!==version)return;allMoviesByGenre.set(genre,movies);renderMovies(movies);
+  }catch(e){
+    if(active!==version)return;
+    const retry=el('button','genre-btn','Retry');retry.addEventListener('click',()=>loadMovies(genre));$('statusMsg').replaceChildren(el('span','',e.name==='AbortError'?'Loading timed out. ':e.message+' '),retry);
+  }finally{clearTimeout(timer);if(active===version)$('loaderWrap').classList.remove('show');}
+}
+$('genreFilter').querySelectorAll('button[data-genre]').forEach(btn=>btn.addEventListener('click',()=>{
+  currentGenre=Number(btn.dataset.genre);
+  $('genreFilter').querySelectorAll('button[data-genre]').forEach(b=>{b.classList.toggle('active',b===btn);b.setAttribute('aria-pressed',String(b===btn));});
+  loadMovies(currentGenre);
+}));
+$('continueBtn').addEventListener('click',()=>{
+  if(selectedMovies.length!==3)return;
+  try{sessionStorage.setItem(STORE,JSON.stringify(selectedMovies));window.location='/';}
+  catch{$('statusMsg').textContent='This browser cannot save temporary picks. You can still skip and search for any movie.';}
+});
+$('clearSelection').addEventListener('click',()=>{selectedMovies=[];if(allMoviesByGenre.has(currentGenre))renderMovies(allMoviesByGenre.get(currentGenre));$('statusMsg').textContent='';updateCounter();});
+$('skipBtn').addEventListener('click',()=>{try{sessionStorage.removeItem(STORE);}catch{}window.location='/';});
+updateCounter();loadMovies(currentGenre);
 </script>
 </body>
 </html>
