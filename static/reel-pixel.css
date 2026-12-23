@@ -116,3 +116,12 @@ button:focus-visible,a:focus-visible{outline:3px solid #6f3bb5;outline-offset:4p
 @keyframes film-action-pop-slow{0%{opacity:0;transform:translateY(-36px) scale(.74)}12%{opacity:0}100%{opacity:1;transform:translateY(0) scale(1)}}
 @media(max-width:600px){.film-facts-panel{width:calc(100% - 32px)}.film-story-inner{padding:0 14px 14px}.film-facts-panel .film-action-pop>.pixel-action{font-size:.82rem;padding:10px 12px;flex:0 1 auto}.film-facts-panel .badge{font-size:.83rem}}
 @media(prefers-reduced-motion:reduce){.film-stage .detail-reveal,.film-stage .film-title-slide,.film-story-panel,.film-facts-panel .film-action-pop>.pixel-action{animation:none!important;opacity:1;transform:none}.film-story-panel{grid-template-rows:1fr}}
+
+/* Explain the source by grouping real recommendation cards, not extra prose. */
+.seed-groups{display:grid;gap:24px}
+.seed-group{min-width:0}
+.seed-heading{font-family:'Outfit',sans-serif;font-size:1.1rem;font-weight:600;line-height:1.35;color:var(--ink);margin:0 0 12px;padding-left:10px;border-left:4px solid #9f7fd0;overflow-wrap:anywhere}
+.seed-cards{grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
+#personalizedStatus:empty{display:none}
+.rec-section .sec-title{min-width:0;overflow-wrap:anywhere}
+@media(max-width:600px){.seed-groups{gap:20px}.seed-cards{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.seed-heading{font-size:1rem}}
