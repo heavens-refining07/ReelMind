@@ -113,6 +113,8 @@
   @media(max-width:600px){.onboard-cta{margin:20px 16px 0;flex-wrap:wrap;padding:16px;}.nav-right{gap:8px;}.nav-user{font-size:.8rem}.btn-logout{padding:6px 8px;}.m-card-title{font-size:1rem}.hero{padding:35px 20px 24px}}
   @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;scroll-behavior:auto!important;transition:none!important}}
 </style>
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/static/reel-pixel.css">
 </head>
 <body>
 <nav>
@@ -146,6 +148,10 @@
 <div class="error-msg" id="errorMsg" role="alert"></div>
 <div id="results" aria-live="polite"></div>
 <footer><strong>ReelMind</strong> · S.Y.B.Sc. CS Mini Project · CS-281-FP · Savitribai Phule Pune University<br><span>This demo uses the TMDB API; it is not endorsed or certified by TMDB.</span></footer>
+<dialog id="movieDialog" class="movie-dialog" aria-labelledby="detailLabel">
+  <div class="detail-bar"><span id="detailLabel">FILM FILE / REELMIND</span><button type="button" class="detail-close" id="detailClose" aria-label="Close movie details">×</button></div>
+  <div id="detailBody" aria-live="polite"></div>
+</dialog>
 <script>
 'use strict';
 const STORE='reelmind_guest_picks_v1';
@@ -192,8 +198,8 @@ function msg(container,text){container.replaceChildren(element('div','feed-note'
 function error(text){$('errorMsg').textContent=text;$('errorMsg').classList.add('show');}
 function clearError(){$('errorMsg').classList.remove('show');$('errorMsg').textContent='';}
 function card(m){
-  const node=button('m-card',undefined,()=>getRecommendations(m.id));
-  node.setAttribute('aria-label','See recommendations for '+m.title);
+  const node=button('m-card',undefined,()=>openDetail(m.id));
+  node.setAttribute('aria-label','View movie details for '+m.title);
   node.append(poster(m,'','m-card-ph'));
   const body=element('div','m-card-body');
   body.append(element('div','m-card-title',m.title));
@@ -205,7 +211,7 @@ function renderCards(container,movies){
   container.replaceChildren(...movies.filter(m=>m&&positiveId(m.id)&&typeof m.title==='string').map(card));
 }
 function setQuick(movie){
-  $('searchInput').value=movie.title; getRecommendations(movie.id);
+  $('searchInput').value=movie.title; openDetail(movie.id);
 }
 async function loadPopular(){
   const status=$('popularStatus');
@@ -306,6 +312,48 @@ async function loadPersonalized(){
   }else status.textContent=movies.length?'':'No related movies found for these picks.';
 }
 $('clearPicks').addEventListener('click',()=>{try{sessionStorage.removeItem(STORE);}catch{}loadPersonalized();});
+
+let detailVersion=0,detailController;
+const dialog=$('movieDialog'),detailBody=$('detailBody');
+function imageURL(url,size){
+  try{const u=new URL(url);return u.origin==='https://image.tmdb.org'&&new RegExp('^/t/p/'+size+'/[A-Za-z0-9_.-]+$').test(u.pathname)&&!u.search&&!u.hash?u.href:null;}catch{return null;}
+}
+function trailerURL(url){
+  try{const u=new URL(url);return u.origin==='https://www.youtube.com'&&u.pathname==='/watch'&&/^[-_A-Za-z0-9]{11}$/.test(u.searchParams.get('v')||'')&&u.searchParams.size===1?u.href:null;}catch{return null;}
+}
+function reveal(node,delay){node.classList.add('detail-reveal');node.style.setProperty('--delay',delay+'ms');return node;}
+function renderDetail(m){
+  const feature=element('div','detail-feature');
+  const backdrop=imageURL(m.backdrop,'w1280');
+  if(backdrop){const img=element('img');img.src=backdrop;img.alt='';img.addEventListener('error',()=>img.remove(),{once:true});feature.append(img);}
+  const content=element('div','detail-content'),art=poster(m,'detail-poster','detail-poster'),info=element('div','detail-info');
+  const meta=element('div','detail-meta');
+  meta.append(element('span','badge rating','★ '+(m.rating??'—')+'/10'),element('span','badge',m.year||'—'));
+  if(m.runtime)meta.append(element('span','badge',m.runtime+' min'));
+  if(Array.isArray(m.genres))m.genres.forEach(g=>meta.append(element('span','badge genre',g)));
+  info.append(reveal(element('h2','detail-title',m.title),40),reveal(meta,120),reveal(element('h3','detail-heading','THE STORY'),190),reveal(element('p','detail-synopsis',m.overview||'No synopsis available for this film.'),240));
+  const actions=element('div','detail-actions');
+  const trailer=trailerURL(m.trailer);
+  if(trailer){const link=element('a','pixel-action detail-trailer','▶ Watch official trailer');link.href=trailer;link.target='_blank';link.rel='noopener noreferrer';actions.append(link);}
+  actions.append(button('pixel-action','Find similar films →',()=>{dialog.close();getRecommendations(m.id);}));
+  info.append(reveal(actions,300));
+  if(!trailer)info.append(reveal(element('p','feed-note','No official trailer listed.'),320));
+  content.append(art,info);detailBody.replaceChildren(feature,content);dialog.scrollTop=0;
+}
+async function openDetail(id){
+  if(!positiveId(id))return;
+  detailController?.abort();detailController=new AbortController();const active=++detailVersion;
+  detailBody.replaceChildren(element('p','detail-status','Loading film details…'));
+  if(!dialog.open)dialog.showModal();
+  try{const m=await requestJSON('/movie/'+id,detailController);if(active!==detailVersion||!dialog.open)return;
+    if(!m||m.id!==id||typeof m.title!=='string')throw Error('Unexpected movie details.');
+    renderDetail(m);
+  }catch(e){if(active===detailVersion&&dialog.open){const block=element('div','detail-status',e.name==='AbortError'?'Film details timed out.':e.message);block.append(element('br'),button('pixel-action','Retry',()=>openDetail(id)));detailBody.replaceChildren(block);}}
+}
+$('detailClose').addEventListener('click',()=>dialog.close());
+dialog.addEventListener('close',()=>{detailVersion++;detailController?.abort();});
+dialog.addEventListener('click',e=>{if(e.target===dialog){const r=dialog.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)dialog.close();}});
+
 loadPopular();loadPersonalized();
 </script>
 </body>
