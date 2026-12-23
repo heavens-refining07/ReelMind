@@ -136,5 +136,40 @@ def recommend(movie_id):
     movie['runtime'] = details.get('runtime')
     return jsonify({'movie': movie, 'recommendations': get_recommendations(movie_id, details)})
 
+
+def format_detail(details):
+    movie = format_movie(details)
+    if not movie:
+        return None
+    path = details.get('backdrop_path')
+    movie['backdrop'] = ('https://image.tmdb.org/t/p/w1280' + path
+                         if isinstance(path, str) and re.fullmatch(r'/[A-Za-z0-9_.-]+', path)
+                         else None)
+    genres = details.get('genres')
+    movie['genres'] = [g['name'] for g in (genres if isinstance(genres, list) else [])
+                       if isinstance(g, dict) and isinstance(g.get('name'), str) and g['name']]
+    runtime = details.get('runtime')
+    movie['runtime'] = runtime if type(runtime) is int and 0 < runtime < 10000 else None
+    videos = details.get('videos')
+    candidates = videos.get('results') if isinstance(videos, dict) else []
+    vetted = [v for v in (candidates if isinstance(candidates, list) else [])
+              if isinstance(v, dict) and v.get('site') == 'YouTube'
+              and v.get('type') == 'Trailer' and v.get('official') is True
+              and isinstance(v.get('key'), str)
+              and re.fullmatch(r'[A-Za-z0-9_-]{11}', v['key'])]
+    vetted.sort(key=lambda v: str(v.get('published_at') or ''), reverse=True)
+    movie['trailer'] = ('https://www.youtube.com/watch?v=' + vetted[0]['key']) if vetted else None
+    return movie
+
+@app.get('/movie/<int:movie_id>')
+def movie_detail(movie_id):
+    if not 0 < movie_id <= 2147483647:
+        return jsonify({'error': 'Invalid movie.'}), 400
+    details = tmdb_get(f'/movie/{movie_id}', language='en-US', append_to_response='videos')
+    movie = format_detail(details)
+    if not movie:
+        return jsonify({'error': 'Movie not found.'}), 404
+    return jsonify(movie)
+
 if __name__ == '__main__':
     app.run(host='0.0.0.0', port=int(os.environ.get('PORT', 5000)))
